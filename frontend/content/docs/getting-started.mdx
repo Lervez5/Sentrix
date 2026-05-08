@@ -1,0 +1,47 @@
+# Getting Started with Sentrix
+
+Setting up Sentrix takes less than 5 minutes. Follow these steps to secure your first environment.
+
+## 1. Create an Account
+
+Head over to the [registration page](/register) and create your Sentrix account. Once logged in, you'll be greeted by your dashboard.
+
+## 2. Install the Sentrix CLI
+
+The CLI is the heart of the Sentrix workflow. Install it using your preferred package manager:
+
+```bash
+# macOS / Linux
+curl -fsSL https://get.sentrix.sh | sh
+
+# Windows (PowerShell)
+iwr https://get.sentrix.sh/install.ps1 | iex
+```
+
+## 3. Log In via CLI
+
+Once installed, authenticate your local machine:
+
+```bash
+sentrix login
+```
+
+This will open your browser to authorize the CLI.
+
+## 4. Create Your First Secret
+
+You can create secrets via the [Secrets Manager](/dashboard/secrets) in the Web UI, or directly from the CLI:
+
+```bash
+sentrix add DATABASE_URL "postgres://localhost:5432/mydb" --env local
+```
+
+## 5. Run Your Application
+
+Instead of `pnpm dev` or `npm start`, wrap your command with `sentrix run`:
+
+```bash
+sentrix run -- pnpm dev
+```
+
+Sentrix will pull your secrets for the specified environment and inject them directly into your application's environment variables.

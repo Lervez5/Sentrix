@@ -1,6 +1,7 @@
 use actix_web::{web, App, HttpServer, HttpResponse};
 use tracing::{info, Level};
 use tracing_subscriber::FmtSubscriber;
+use migration::MigratorTrait;
 
 mod config;
 mod database;
@@ -39,6 +40,11 @@ async fn main() -> std::io::Result<()> {
     let redis = database::init_redis(&config.redis_url)
         .expect("Failed to initialize Redis connection pool");
 
+    // Run Migrations automatically on startup!
+    migration::Migrator::up(&db, None::<u32>)
+        .await
+        .expect("Failed to apply database migrations");
+
     let app_state = AppState {
         config: config.clone(),
         db,
@@ -49,7 +55,14 @@ async fn main() -> std::io::Result<()> {
     info!("Starting server at http://{}", bind_address);
 
     HttpServer::new(move || {
+        let cors = actix_cors::Cors::default()
+            .allow_any_origin()
+            .allow_any_method()
+            .allow_any_header()
+            .max_age(3600);
+
         App::new()
+            .wrap(cors)
             .app_data(web::Data::new(app_state.clone()))
             .configure(routes::configure)
             .route("/health", web::get().to(|| async { HttpResponse::Ok().json(serde_json::json!({"status": "ok"})) }))

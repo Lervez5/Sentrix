@@ -1,0 +1,20 @@
+# Project Structure
+
+Sentrix organizes your security assets into a hierarchical, repository-style structure that mirrors how you build applications.
+
+## Workspaces
+A Workspace is the top-level container for your team. It spans across multiple projects and billing cycles.
+
+## Projects (Vaults)
+Each Project functions like a GitHub repository. It contains:
+- **Secrets**: Encrypted key-value pairs.
+- **Environments**: Isolated contexts (Prod, Staging, Dev).
+- **Activity**: A dedicated audit trail for all cryptographic actions.
+
+## Local Configuration
+When you run `sentrix init`, a `.sentrix` directory is created (and added to your `.gitignore`). This directory stores your project ID and environment mapping, allowing the CLI to know which secrets to pull.
+
+> [!WARNING]
+> Never commit your master key or session tokens to your repository. Sentrix handles these via the secure system keychain.
+
+Learn how to [Manage Secrets](/docs/secrets).

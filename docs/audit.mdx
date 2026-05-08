@@ -1,0 +1,13 @@
+# Audit Logs
+
+Every interaction with your secrets is captured in the Sentrix immutable audit trail.
+
+## Tracked Events
+
+-   **Secret Created**: Path, Creator, and Timestamp.
+-   **Secret Read**: The system records which service or user accessed the value.
+-   **Decryption Attempt**: Failed attempts are immediately flagged.
+-   **Key Rotation**: History of RSA key versions.
+
+## Exporting Logs
+Audit logs can be exported as cryptographically signed JSON or streamed to external SOC platforms like Datadog or Splunk.

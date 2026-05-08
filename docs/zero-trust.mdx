@@ -1,0 +1,16 @@
+# Zero-Trust Protocol
+
+Sentrix implements a strictly decentralized security model where no single component has complete access to your secrets.
+
+## The Chain of Trust
+
+1.  **Key Generation**: RSA-4096 keys are generated per project.
+2.  **Encryption**: Secrets are encrypted using a combination of the Project Public Key and a User-specific token.
+3.  **Storage**: Only the ciphertexts are stored in the Sentrix platform.
+4.  **Decryption**: Decryption happens on the fly during the `sentrix pull` or `sentrix run` command, using the ephemeral session keys.
+
+## Cryptographic Guarantees
+We use the **Sentrix Proof System (SPS)** to ensure that audit logs cannot be tampered with. Every "Read" event is signed by the vault's master key.
+
+> [!WARNING]
+> If you lose your Project Master Key, the secrets in that vault are permanently unrecoverable. Sentrix does not store recovery keys.

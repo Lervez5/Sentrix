@@ -1,0 +1,55 @@
+# Installation Guide
+
+Sentrix is designed for rapid onboarding. Follow these steps to set up your full-stack environment for production or testing.
+
+## 🕹️ Quick Setup (Automated)
+
+We recommend using the provided setup script to initialize all components automatically.
+
+```bash
+chmod +x ./setup.sh
+./setup.sh
+```
+
+## 🛠️ Manual Installation
+
+### 1. The Backend
+Ensure you have Rust and PostgreSQL installed.
+
+```bash
+# Set up your environment variables
+cp .env.example .env
+
+# Run migrations and start the server
+cargo run --release
+```
+
+### 2. The Native CLI
+The Sentrix CLI (`sentrix`) is the primary way developers interact with their vaults.
+
+```bash
+# Build the binary
+cargo build --release -p sentrix-cli
+
+# Install globally
+sudo mv target/release/sentrix /usr/local/bin/sentrix
+```
+
+### 3. The Web Dashboard
+The dashboard provides a high-fidelity interface for secret management and visibility.
+
+```bash
+cd frontend
+pnpm install
+pnpm build
+pnpm start
+```
+
+## 🌐 Deployment Logic
+
+When you are ready to move to production:
+1.  **Containerize**: Use the provided `Dockerfile`.
+2.  **Environment Isolation**: Ensure your production `MASTER_KEY` is rotated and managed via a secure KMS.
+3.  **Site Architecture**: Point your frontend to your backend domain (e.g., `API_URL=https://api.sentrix.sh`).
+
+For a detailed walkthrough, see our [Deployment Architecture](/docs/architecture).

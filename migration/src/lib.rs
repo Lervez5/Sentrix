@@ -2,6 +2,9 @@ pub use sea_orm_migration::prelude::*;
 
 mod m20240101_000001_create_users_table;
 mod m20240101_000002_create_keys_table;
+mod m20240101_000003_create_content_blocks_table;
+mod m20240101_000004_create_projects_table;
+mod m20240101_000005_create_environments_table;
 
 pub struct Migrator;
 
@@ -11,6 +14,9 @@ impl MigratorTrait for Migrator {
         vec![
             Box::new(m20240101_000001_create_users_table::Migration),
             Box::new(m20240101_000002_create_keys_table::Migration),
+            Box::new(m20240101_000003_create_content_blocks_table::Migration),
+            Box::new(m20240101_000004_create_projects_table::Migration),
+            Box::new(m20240101_000005_create_environments_table::Migration),
         ]
     }
 }

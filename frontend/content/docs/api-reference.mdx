@@ -1,0 +1,45 @@
+# API Reference
+
+The Sentrix Backend provides a robust REST API for managing your secrets infrastructure programmatically.
+
+## Authentication
+
+All requests must include a JWT in the `Authorization` header.
+
+```text
+Authorization: Bearer <your_jwt_token>
+```
+
+---
+
+## Secrets Management
+
+### List Secrets
+`GET /api/keys`
+
+Returns a list of all encrypted secrets for the authenticated user.
+
+### Store Secret
+`POST /api/keys`
+
+| Field | Type | Description |
+| :--- | :--- | :--- |
+| `name` | string | The name of the secret (e.g. `API_KEY`) |
+| `value` | string | The plain-text value (will be encrypted by backend) |
+
+### Decrypt Secret
+`GET /api/keys/{id}`
+
+Returns the decrypted value of a specific secret.
+
+---
+
+## Error Handling
+
+Sentrix uses standard HTTP status codes:
+
+* `200 OK`: Request succeeded.
+* `201 Created`: Resource successfully created.
+* `401 Unauthorized`: Invalid or missing authentication.
+* `403 Forbidden`: You don't have access to this resource.
+* `404 Not Found`: The resource does not exist.

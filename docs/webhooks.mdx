@@ -1,0 +1,13 @@
+# Webhooks
+
+Stay updated on vault changes in real-time by subscribing to Sentrix webhook events.
+
+## Event Types
+
+-   `secret.created`: Triggered when a new secret is added.
+-   `secret.updated`: Triggered when a secret value is modified.
+-   `vault.rotated`: Triggered after a successful RSA key rotation.
+-   `audit.alert`: High-priority event for failed decryption attempts.
+
+## Security
+All Sentrix webhooks are signed with a workspace-specific secret key. You must verify the `x-sentrix-signature` header on every request.

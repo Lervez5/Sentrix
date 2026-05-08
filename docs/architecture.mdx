@@ -1,0 +1,48 @@
+# Security Architecture
+
+Sentrix is built on a "Never Trust, Always Verify" philosophy. Our architecture is designed to ensure that even in the event of a total database compromise, your secrets remain unreadable.
+
+## The Zero-Trust Model
+
+At its core, Sentrix implements a strict isolation layer between the **Identity Provider**, the **Storage Layer**, and the **Cryptographic Engine**.
+
+### 1. Client-Side Integrity
+When you use the Sentrix CLI, encryption and decryption happen as close to your application as possible. The master key (defined by your organization) is used to derive session keys for secure transmission.
+
+### 2. Envelope Encryption
+Sentrix uses **Envelope Encryption** to secure your data at rest.
+- **Data Encryption Key (DEK)**: Every secret is encrypted with its own unique AES-256 key.
+- **Key Encryption Key (KEK)**: The DEK itself is then encrypted with your organization's Master Key.
+- **Result**: To read a single secret, an attacker would need the database entry AND the master key stored in your isolated environment variable.
+
+## Cryptographic Standards
+
+| Feature | Standard |
+| :--- | :--- |
+| **Algorithm** | AES-256-GCM (Galois/Counter Mode) |
+| **Authentication** | Built-in Tagging (GCM ensures integrity) |
+| **Hashing** | Argon2id for password/token derivation |
+| **Entropy** | System-level CSPRNG for Nonces |
+
+## The "Blast Radius" Control
+
+Sentrix limits the "Blast Radius" of any potential breach through two mechanisms:
+
+### Project Isolation
+Each project has its own unique UUID and permission set. A compromise of a "Marketing Frontend" project does not grant access to the "Payment Backend" project, even if they belong to the same organization.
+
+### Environment Contexts
+Secrets are further segmented by environments. Your `Production` database password is not even loaded into memory when you are running in a `Development` context.
+
+## Compliance & Auditing
+
+Every cryptographic operation is recorded in our **Audit Log**. These logs include:
+- The **Actor** (User or Service Token)
+- The **Action** (Read, Write, Delete, Decrypt)
+- The **Timestamp** (Nanosecond precision)
+- The **IP Address** and **Client Metadata**
+
+This ensures that you have a perfect paper trail for SOC2, HIPAA, or GDPR compliance requirements.
+
+## Learn More
+For a deep dive into our CLI implementation, check the [CLI Reference](/docs/cli). For information on how to rotate your Master Key, see [Key Rotation](/docs/rotation).

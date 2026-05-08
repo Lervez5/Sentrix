@@ -1,0 +1,18 @@
+# Command: pull
+
+Pull secrets from a Sentrix project vault into your local development environment.
+
+## Usage
+```bash
+sentrix pull
+```
+
+## Description
+This command fetches the latest version of secrets for the currently linked project and environment. By default, it pulls them into memory for injection via `sentrix run`.
+
+## Options
+- `-e, --env <name>`: Pull from a specific environment (Prod, Staging, Dev).
+- `--dry-run`: View the secrets without actually pulling them.
+- `-o, --output <path>`: (DANGEROUS) Output secrets to a plain-text file.
+
+Next, learn about [sentrix run](/docs/cli/run).

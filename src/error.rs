@@ -34,6 +34,11 @@ pub enum AppError {
 
 impl ResponseError for AppError {
     fn error_response(&self) -> HttpResponse {
+        tracing::error!("API Error occurred: {}", self.to_string());
+        if let AppError::DatabaseError(db_err) = self {
+            tracing::error!("Detailed Database Error: {:?}", db_err);
+        }
+
         let status = match self {
             AppError::InternalServerError => actix_web::http::StatusCode::INTERNAL_SERVER_ERROR,
             AppError::DatabaseError(_) => actix_web::http::StatusCode::INTERNAL_SERVER_ERROR,

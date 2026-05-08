@@ -1,0 +1,27 @@
+# API Reference
+
+Integrate Sentrix directly into your custom tools and orchestration layers using our RESTful API.
+
+## Base URL
+All API requests should be made to:
+`https://api.sentrix.sh/v1`
+
+## Authentication
+Sentrix uses Bearer Token authentication. Generate a Personal Access Token (PAT) from your [Settings](/dashboard/settings).
+
+```bash
+curl -H "Authorization: Bearer YOUR_TOKEN" \
+     https://api.sentrix.sh/v1/projects
+```
+
+## Endpoints
+
+### List Projects
+`GET /projects`
+Returns a list of all vaults you have access to.
+
+### Get Secret
+`GET /secrets/{project_id}/{key}`
+Returns the encrypted envelope for a specific secret.
+
+For more details, check our [Authentication](/docs/api-auth) guide.

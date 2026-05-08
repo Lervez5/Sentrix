@@ -1,0 +1,47 @@
+# Using Sentrix CLI
+
+The Sentrix CLI is a powerful tool designed to eliminate `.env` files from your local development and CI/CD pipelines.
+
+## Common Commands
+
+### `sentrix login`
+Authenticates your local environment.
+
+### `sentrix pull`
+Fetches secrets for the current project and environment.
+
+```bash
+sentrix pull --env staging
+```
+
+### `sentrix run`
+The most important command. It injects secrets into any child process.
+
+```bash
+# Example with Node.js
+sentrix run -- node index.js
+
+# Example with Docker
+sentrix run -- docker compose up -d
+```
+
+### `sentrix add / remove`
+Manage secrets directly from your terminal.
+
+```bash
+sentrix add API_KEY "super-secret-value"
+sentrix remove API_KEY
+```
+
+## Configuration
+
+Sentrix looks for a `sentrix.yaml` file in your root directory to determine which project and environments to use.
+
+```yaml
+project: my-awesome-app
+default_env: local
+envs:
+  - local
+  - staging
+  - production
+```

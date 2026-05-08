@@ -1,0 +1,25 @@
+# CI/CD Integration
+
+Automate your secret injection in your CI/CD pipelines.
+
+## GitHub Actions
+Use the official Sentrix GitHub Action to inject secrets into your workflow steps.
+
+```yaml
+steps:
+  - uses: sentrix/action@v1
+    with:
+      token: ${{ secrets.SENTRIX_TOKEN }}
+  - run: sentrix run -- pnpm build
+```
+
+## GitLab CI
+```yaml
+build:
+  script:
+    - sentrix run -- pnpm build
+  variables:
+    SENTRIX_TOKEN: $SENTRIX_TOKEN
+```
+
+Next, learn about [Docker & Kubernetes](/docs/guides/docker).

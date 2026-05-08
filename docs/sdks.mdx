@@ -1,0 +1,22 @@
+# SDKs & Libraries
+
+Integrate Sentrix directly into your application code with our official client libraries.
+
+## Supported Languages
+
+-   **Rust**: Official crate `sentrix-sdk`.
+-   **JavaScript/TypeScript**: `@sentrix/sdk` for Node.js and Browser.
+-   **Python**: `sentrix-python` (BETA).
+-   **Go**: `github.com/sentrix/sentrix-go`.
+
+## Example (TypeScript)
+
+```typescript
+import { SentrixClient } from '@sentrix/sdk';
+
+const sentrix = new SentrixClient({
+  token: process.env.SENTRIX_TOKEN
+});
+
+const dbUrl = await sentrix.getSecret('DATABASE_URL');
+```

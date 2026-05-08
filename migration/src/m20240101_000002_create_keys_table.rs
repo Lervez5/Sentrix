@@ -2,6 +2,7 @@ use sea_orm_migration::prelude::*;
 
 #[derive(Iden)]
 pub enum Key {
+    #[iden = "keys"]
     Table,
     Id,
     UserId,
@@ -14,6 +15,7 @@ pub enum Key {
 
 #[derive(Iden)]
 enum User {
+    #[iden = "users"]
     Table,
     Id,
 }

@@ -1,0 +1,71 @@
+# Sentrix CLI (The Developer Toolkit)
+
+The Sentrix CLI is a powerful, Rust-based tool designed to bridge the gap between your secure cloud vaults and your local development environment.
+
+## Installation
+
+```bash
+# Using curl (Linux & macOS)
+curl -fsSL https://get.sentrix.sh | sh
+
+# Verify installation
+sentrix --version
+```
+
+## Core Commands
+
+### 1. `sentrix login`
+Authenticate your local machine with your Sentrix account. This generates a secure session token stored in `~/.sentrix/config.json`.
+
+```bash
+$ sentrix login
+🔒 Email: user@example.com
+🔒 Password: **************
+✅ Authentication successful!
+```
+
+### 2. `sentrix init`
+Link your current directory to a Sentrix project. This creates a `.sentrix.json` file containing your Project ID.
+
+```bash
+$ sentrix init
+🚀 Select Project: [sentrix-web-platform]
+✅ Project linked!
+```
+
+### 3. `sentrix pull`
+Fetch all secrets from your project vault and write them to a local `.env` file. This command handles bulk decryption automatically.
+
+```bash
+$ sentrix pull
+📥 Fetching secrets for [Production]...
+✅ 12 secrets synced to .env
+```
+
+### 4. `sentrix run`
+Inject secrets directly into a process without writing to disk. This is the recommended way to run applications in production.
+
+```bash
+$ sentrix run -- pnpm dev
+⚡ Injecting 12 secrets...
+🚀 Starting pnpm dev...
+```
+
+### 5. `sentrix uninstall`
+Completely remove the Sentrix CLI configuration from your local machine.
+
+```bash
+$ sentrix uninstall
+⚠️  WARNING: This will permanently delete your Sentrix configuration.
+Are you sure you want to proceed? (yes/no): yes
+🧹 Cleaning up configuration...
+✅ Sentrix configuration removed.
+```
+
+## Why use the CLI?
+- **Zero Disk Leakage**: Use `sentrix run` to keep secrets in memory only.
+- **Environment Parity**: Ensure every developer on your team uses the exact same encrypted values.
+- **CI/CD Integration**: Easily pull secrets during build steps without hardcoding environment variables.
+
+> [!TIP]
+> You can use `sentrix pull --path .env.local` to specify a custom output file.

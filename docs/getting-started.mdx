@@ -1,0 +1,54 @@
+# Getting Started with Sentrix
+
+This guide will walk you through the end-to-end flow of securing a microservice using Sentrix, from initial project creation to local development injection.
+
+## Prerequisites
+- A Sentrix account (Register at [app.sentrix.io](http://localhost:3000/register))
+- Sentrix CLI installed (`npm install -g @sentrix/cli` or via binary)
+
+## Step 1: Create your First Project
+Head to your [Dashboard](/dashboard) and click the **"New Project"** button. 
+- **Project Name**: Choose something descriptive like `payment-gateway` or `user-service`.
+- **Visibility**: Decide if this project should be visible to your entire organization or strictly private.
+
+Once created, you'll be assigned a **Project ID** (a UUID). You'll need this to link your local environment.
+
+## Step 2: Initialize the Local Workspace
+Navigate to your source code directory and run:
+```bash
+sentrix init
+```
+The CLI will prompt you for your **Project ID**. This creates a `.sentrix.json` file in your root directory. **Do not ignore this file**; it tells the CLI which vault to pull from.
+
+## Step 3: Define Environments
+Before adding secrets, define your environments. By default, Sentrix suggests:
+- `Development` (Local testing)
+- `Staging` (QA/UAT)
+- `Production` (Live)
+
+You can manage these in the **Environments** tab of your project dashboard.
+
+## Step 4: Adding your First Secret
+You can add secrets via the Dashboard UI or the CLI.
+**Via Dashboard**:
+1. Go to the **Secrets** tab.
+2. Click **"Add Secret"**.
+3. Choose the **Context** (Environment).
+4. Enter the **Key** (e.g., `DATABASE_URL`) and the **Value**.
+
+**Via CLI**:
+```bash
+sentrix set DATABASE_URL "postgres://user:pass@localhost:5432/db" --env development
+```
+
+## Step 5: Injecting Secrets into your App
+This is where the magic happens. Instead of maintaining a `.env` file that can be leaked, run your application through the Sentrix wrapper:
+
+```bash
+sentrix run --env development npm start
+```
+
+Sentrix will fetch the secrets, decrypt them in memory, and inject them into the process environment variables. They never touch the disk.
+
+## Next Steps
+Now that you're up and running, explore [Environment Scoping](/docs/environments) to learn how to manage complex multi-region secrets, or check out our [Security Architecture](/docs/architecture).

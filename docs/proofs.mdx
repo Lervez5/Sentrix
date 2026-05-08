@@ -1,0 +1,14 @@
+# Cryptographic Proofs
+
+Every secret retrieval in Sentrix is backed by a cryptographic proof. This ensures that the server can never lie about who accessed a secret.
+
+## Signatures
+Clients must sign a non-reusable nonce with their private key to request a secret.
+
+## Verification
+The Sentrix server verifies the signature against the workspace's registry of public keys. If the verification fails, the request is immediately logged as a security event.
+
+## Key-Agnostic Storage
+Because the server only stores the encrypted envelopes, it never has the cleartext secret. No one—not even Sentrix administrators—can read your data.
+
+Next, learn more about [Master Key Rotation](/docs/rotation).

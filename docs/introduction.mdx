@@ -1,0 +1,29 @@
+# Introduction to Sentrix
+
+Sentrix is a decentralized, zero-trust secrets management platform engineered for modern infrastructure. In an era where "leaked .env files" are the leading cause of security breaches, Sentrix provides a cryptographic fortress for your most sensitive credentials.
+
+## Why Sentrix?
+
+Traditional secret management often relies on centralized "Vaults" that become a single point of failure. Sentrix reimagines this by combining **Project Isolation** with **Zero-Trust Access Control**.
+
+### Core Architecture
+1. **Isolated Workspaces**: Secrets are never shared across projects. Each project resides in its own cryptographic namespace.
+2. **Zero-Knowledge Encryption**: Your secrets are encrypted on the client-side (or in-transit) and sealed with a master key that never leaves your controlled environment.
+3. **Multi-Environment Native**: Unlike standard key-value stores, Sentrix is built for the SDLC. Manage `Development`, `Staging`, and `Production` values for the same key seamlessly.
+
+## Key Features
+
+### 🔒 Enterprise Encryption
+Every secret is encrypted using **AES-256-GCM**. We use unique nonces for every single entry, ensuring that even if two secrets have the same value, their encrypted counterparts will look completely different.
+
+### 🚀 Developer Velocity
+Security shouldn't slow you down. The Sentrix CLI allows you to:
+- **Inject secrets** directly into processes: `sentrix run npm start`
+- **Sync environments** instantly: `sentrix pull --env staging`
+- **Manage vaults** without leaving your terminal.
+
+### 🕵️ Permanent Audit Trails
+Transparency is security. Sentrix logs every access, modification, and decryption event. These logs are immutable and can be exported for SOC2 or ISO27001 compliance reporting.
+
+## Getting Started
+Ready to secure your first project? Head over to the [Installation Guide](/docs/installation) to set up the CLI, or follow the [Getting Started](/docs/getting-started) guide for a quick tour of the dashboard.

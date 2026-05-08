@@ -1,5 +1,5 @@
 # Build Stage
-FROM rust:1.82-slim-bookworm as builder
+FROM rust:slim-bookworm as builder
 
 WORKDIR /usr/src/sentrix
 COPY . .

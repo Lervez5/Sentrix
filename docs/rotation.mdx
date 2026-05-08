@@ -1,0 +1,14 @@
+# Master Key Rotation
+
+Security best practices mandate regular rotation of cryptographic keys. Sentrix makes this process effortless.
+
+## Automatic Rotation
+Enable automatic rotation in your Project Settings to have Sentrix generate a new master key every 90 days.
+
+## Re-encryption
+When a master key is rotated, Sentrix automatically re-encrypts all associated secret envelopes with the new key in the background.
+
+## Zero Downtime
+Our rotation protocol ensures that your applications can always retrieve secrets, even while a rotation is in progress.
+
+Explore [SOC2 Compliance](/docs/soc2).

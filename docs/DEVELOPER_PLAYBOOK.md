@@ -6,8 +6,8 @@ Welcome to the Sentrix Engineering Team. This document provides the exact proced
 Run the master setup script to build the entire workspace (Backend, CLI, and Frontend).
 
 ```bash
-chmod +x ./setup.sh
-./setup.sh
+chmod +x ./scripts/setup.sh
+./scripts/setup.sh
 ```
 
 ## 📡 2. Infrastructure Boot
@@ -63,6 +63,7 @@ sentrix run -- printenv | grep DATABASE_URL
 ---
 
 ## 🏗️ 4. Submitting Changes
+
 -   **Documentation**: If you change a CLI command, update `docs/cli.mdx`.
 -   **Backend**: If you add a new service, update `src/services/`.
 -   **Frontend**: Ensure `pnpm lint` and `pnpm build` pass before pushing.
@@ -71,8 +72,8 @@ sentrix run -- printenv | grep DATABASE_URL
 To completely uninstall the environment and its configuration:
 
 ```bash
-chmod +x ./uninstall.sh
-./uninstall.sh
+chmod +x ./scripts/uninstall.sh
+./scripts/uninstall.sh
 ```
 
 **Happy Hacking! 💎🏆**

@@ -6,20 +6,35 @@ export interface User {
     created_at: string;
 }
 
-export interface Secret {
+export interface Project {
     id: string;
     user_id: string;
     name: string;
-    encrypted_value: number[];
-    nonce: number[];
+    description?: string;
     created_at: string;
     updated_at: string;
-    environment?: string; // We'll add this soon to the backend
-    description?: string;
 }
 
-export interface DecryptedSecret {
-    decrypted_value: string;
+export interface Environment {
+    id: string;
+    project_id: string;
+    name: string;
+    description?: string;
+    created_at: string;
+    updated_at: string;
+}
+
+export interface DecryptedKey {
+    id: string;
+    name: string;
+    value: string;
+    environment_id?: string;
+}
+
+export interface Stats {
+    projects: number;
+    environments: number;
+    secrets: number;
 }
 
 export interface AuthResponse {

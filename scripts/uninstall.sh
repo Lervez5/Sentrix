@@ -6,7 +6,7 @@
 echo "🧹 Starting Sentrix Uninstallation..."
 
 # 1. Remove Config Directory
-CONFIG_DIR="$HOME/.config/sentrix"
+CONFIG_DIR="$HOME/.sentrix"
 if [ -d "$CONFIG_DIR" ]; then
     echo "🗑️  Removing configuration directory: $CONFIG_DIR"
     rm -rf "$CONFIG_DIR"

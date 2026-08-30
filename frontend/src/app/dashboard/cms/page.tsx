@@ -4,8 +4,16 @@ import { useState, useEffect } from 'react';
 import { Save, Plus, FileText, Clock, Loader2, CheckCircle2, AlertCircle, X } from 'lucide-react';
 import api from '@/lib/api';
 
+interface ContentBlock {
+    id: string;
+    slug: string;
+    content_type: string;
+    title: string;
+    content: string;
+}
+
 export default function AdminCMS() {
-    const [contents, setContents] = useState([]);
+    const [contents, setContents] = useState<ContentBlock[]>([]);
     const [loading, setLoading] = useState(true);
     const [currentSlug, setCurrentSlug] = useState('');
     const [title, setTitle] = useState('');

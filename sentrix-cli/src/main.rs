@@ -47,6 +47,14 @@ enum Commands {
         #[arg(short, long)]
         env: Option<String>,
     },
+    /// Remove a secret by name
+    Remove {
+        /// Name of the secret
+        name: String,
+        /// Environment to scope to
+        #[arg(short, long)]
+        env: Option<String>,
+    },
     /// Run a command with Sentrix secrets injected
     Run {
         /// Environment to inject from (e.g. Production, Staging)
@@ -69,16 +77,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             println!("🔒 Starting Sentrix Authentication...");
             let username = Text::new("Username:").prompt()?;
             let password = Password::new("Password:").prompt()?;
-            
-            // In a real app, we would POST to /api/auth/login
-            // For this demo, we'll simulate a successful login and save a mock JWT
+
             println!("📡 Authenticating with backend...");
-            let mock_token = format!("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.{}", username.len());
-            
+            let token = api.login(&username, &password).await?;
+
             let mut config = load_config();
-            config.token = Some(mock_token);
+            config.token = Some(token);
             save_config(&config)?;
-            
+
             println!("✅ Successfully authenticated. Token saved to ~/.sentrix/config.json");
         }
         Commands::Init => {
@@ -195,8 +201,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 cmd.args(&args[1..]);
             }
             
-            for (name, value) in keys {
-                cmd.env(name, value);
+            for key in keys {
+                cmd.env(key.name, key.value);
             }
             
             let mut child = cmd.spawn()?;

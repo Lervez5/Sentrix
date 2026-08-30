@@ -1,13 +1,15 @@
 'use client';
 
-import { Key, Shield, Zap, Folder, Plus, Activity, Loader2, X, Lock, Globe } from 'lucide-react';
+import { Key, Shield, Folder, Plus, Activity, Loader2, X, Lock, Globe } from 'lucide-react';
 import Link from 'next/link';
 import { useState, useEffect } from 'react';
 import api from '@/lib/api';
+import type { Stats } from '@/types';
 
 export default function DashboardOverview() {
     const [projects, setProjects] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [stats, setStats] = useState<Stats | null>(null);
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
 
     const fetchProjects = async () => {
@@ -24,6 +26,10 @@ export default function DashboardOverview() {
 
     useEffect(() => {
         fetchProjects();
+        api
+            .get<Stats>('/api/stats')
+            .then((res) => setStats(res.data))
+            .catch((err) => console.error('Failed to load stats', err));
     }, []);
 
     return (
@@ -94,10 +100,10 @@ export default function DashboardOverview() {
             {/* Stats Cards */}
             <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6 pt-8 border-t border-zinc-200 dark:border-zinc-800">
                 {[
-                    { icon: <Key className="w-5 h-5" />, label: "Total Secrets", value: "17", color: "text-blue-500" },
-                    { icon: <Shield className="w-5 h-5" />, label: "Active Envs", value: "5", color: "text-green-500" },
-                    { icon: <Zap className="w-5 h-5" />, label: "API Keys", value: "3", color: "text-yellow-500" },
-                    { icon: <Activity className="w-5 h-5" />, label: "Recent Latency", value: "12ms", color: "text-purple-500" }
+                    { icon: <Key className="w-5 h-5" />, label: "Total Secrets", value: stats ? String(stats.secrets) : "—", color: "text-blue-500" },
+                    { icon: <Shield className="w-5 h-5" />, label: "Active Envs", value: stats ? String(stats.environments) : "—", color: "text-green-500" },
+                    { icon: <Folder className="w-5 h-5" />, label: "Projects", value: stats ? String(stats.projects) : "—", color: "text-yellow-500" },
+                    { icon: <Activity className="w-5 h-5" />, label: "API Keys", value: "—", color: "text-purple-500" }
                 ].map((stat, i) => (
                     <div key={i} className="p-6 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-transparent">
                         <div className={`${stat.color} mb-4`}>{stat.icon}</div>

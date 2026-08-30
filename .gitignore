@@ -2,3 +2,8 @@
 .env
 *.rs.bk
 migration/target
+node_modules
+.husky/_
+
+# Working/audit documents (not meant to be committed)
+docs/AUDIT_REPORT.md

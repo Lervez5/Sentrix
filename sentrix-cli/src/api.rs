@@ -23,6 +23,32 @@ impl ApiClient {
         }
     }
 
+    pub async fn login(&self, username: &str, password: &str) -> Result<String, Box<dyn std::error::Error>> {
+        let url = format!("{}/auth/login", self.base_url);
+        let res = self.client
+            .post(url)
+            .json(&serde_json::json!({ "username": username, "password": password }))
+            .send()
+            .await?;
+
+        if !res.status().is_success() {
+            let msg = res
+                .text()
+                .await
+                .unwrap_or_else(|_| "Invalid credentials".into());
+            return Err(format!("Login failed: {}", msg).into());
+        }
+
+        let body: serde_json::Value = res.json().await?;
+        let token = body
+            .get("token")
+            .and_then(|t| t.as_str())
+            .ok_or("No token returned from server")?
+            .to_string();
+
+        Ok(token)
+    }
+
     pub async fn get_environments(&self, project_id: &str) -> Result<Vec<Environment>, Box<dyn std::error::Error>> {
         let config = load_config();
         let token = config.token.ok_or("Not logged in. Use 'sentrix login'")?;

@@ -5,6 +5,9 @@
 
 set -e
 
+# Always run from the workspace root, regardless of where the script is invoked from.
+cd "$(dirname "$0")/.." || exit 1
+
 echo "🚀 Starting Sentrix Production-Ready Setup..."
 
 # 1. Backend Building

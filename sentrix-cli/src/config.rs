@@ -1,7 +1,6 @@
 use serde::{Serialize, Deserialize};
 use std::fs;
 use std::path::PathBuf;
-use directories::ProjectDirs;
 
 #[derive(Serialize, Deserialize, Default)]
 pub struct Config {
@@ -9,11 +8,12 @@ pub struct Config {
 }
 
 pub fn get_config_path() -> PathBuf {
-    let proj_dirs = ProjectDirs::from("com", "sentrix", "cli")
-        .expect("Could not find config directory");
-    let config_dir = proj_dirs.config_dir();
+    let home = directories::UserDirs::new()
+        .map(|d| d.home_dir().to_path_buf())
+        .unwrap_or_else(|| PathBuf::from("."));
+    let config_dir = home.join(".sentrix");
     if !config_dir.exists() {
-        fs::create_dir_all(config_dir).ok();
+        fs::create_dir_all(&config_dir).ok();
     }
     config_dir.join("config.json")
 }
@@ -35,9 +35,10 @@ pub fn save_config(config: &Config) -> Result<(), Box<dyn std::error::Error>> {
 }
 
 pub fn remove_config_dir() -> Result<(), Box<dyn std::error::Error>> {
-    let proj_dirs = ProjectDirs::from("com", "sentrix", "cli")
-        .expect("Could not find config directory");
-    let config_dir = proj_dirs.config_dir();
+    let home = directories::UserDirs::new()
+        .map(|d| d.home_dir().to_path_buf())
+        .unwrap_or_else(|| PathBuf::from("."));
+    let config_dir = home.join(".sentrix");
     if config_dir.exists() {
         fs::remove_dir_all(config_dir)?;
     }

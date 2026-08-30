@@ -1,5 +1,5 @@
 use actix_web::web;
-use crate::controllers::{auth_controller, key_controller, user_controller, content_controller, project_controller, environment_controller};
+use crate::controllers::{auth_controller, key_controller, user_controller, content_controller, project_controller, environment_controller, stats_controller};
 use crate::middleware::{jwt_auth::JwtAuth, rate_limit::RateLimiter};
 
 pub fn configure(cfg: &mut web::ServiceConfig) {
@@ -23,6 +23,7 @@ pub fn configure(cfg: &mut web::ServiceConfig) {
                     .wrap(JwtAuth)
                     .wrap(RateLimiter { limit: 100, period: 60 }) // More relaxed for standard API usage
                     .route("/profile", web::get().to(user_controller::get_profile))
+                    .route("/stats", web::get().to(stats_controller::get_stats))
                     .service(
                         web::scope("/projects")
                             .route("", web::post().to(project_controller::create_project))

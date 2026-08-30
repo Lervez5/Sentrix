@@ -1,81 +1,93 @@
-# Sentrix Backend
+# Sentrix
 
-Sentrix is a high-performance, privacy-first cybersecurity platform backend built with **Rust** and **Actix Web**. It provides secure authentication, role-based access control, and encrypted data storage.
+Sentrix is a privacy-first secret management platform. It stores encrypted
+credentials scoped to projects and environments, and lets developers pull them
+into local processes without ever writing them to disk.
+
+The stack is a **Rust (Actix Web)** backend, a **Rust CLI**, and a
+**Next.js** dashboard, backed by **PostgreSQL** (SeaORM) and **Redis**.
 
 ## Features
 
-- **Authentication**: JWT-based auth with unique user claims and roles.
-- **Security**: Argon2id password hashing and AES-256-GCM encryption for stored keys.
-- **Scalability**: Asynchronous architecture with PostgreSQL (SeaORM) and Redis pooling.
-- **Protection**: IP-based rate limiting via Redis.
-- **DevOps**: Multi-stage Docker production build and Docker Compose for development.
+- **Authentication**: JWT-based auth with per-user claims and roles.
+- **Encryption**: Argon2id password hashing and AES-256-GCM for stored secrets.
+- **Organization**: Secrets are isolated into Projects and Environments.
+- **CLI**: Log in, initialize a project, pull secrets into a `.env`, set/list/remove
+  secrets, and run a process with secrets injected as environment variables.
+- **Dashboard**: Manage projects, environments, and secrets from a web UI with
+  live usage stats.
+- **Rate limiting**: IP-based limiting via Redis.
+- **DevOps**: Multi-stage Docker build and Docker Compose for local development.
+
+## Project Structure
+
+```text
+src/                  # Backend (Actix Web, Rust)
+sentrix-cli/          # CLI (Rust)
+frontend/             # Dashboard (Next.js)
+migration/            # Database migrations (SeaORM)
+scripts/              # Build & dev scripts (setup.sh, uninstall.sh, test_e2e.sh)
+docs/                 # Documentation and developer playbook
+```
 
 ## Getting Started
 
 ### Prerequisites
 
 - Rust (latest stable)
-- Docker & Docker Compose
-- PostgreSQL & Redis (if running locally without Docker)
+- Node.js + pnpm
+- Docker & Docker Compose (recommended for Postgres/Redis)
 
-### Installation
+### Backend
 
-1. **Clone the repository**:
-   ```bash
-   git clone <repo-url>
-   cd Sentrix
-   ```
-
-2. **Setup environment variables**:
+1. Copy and edit the environment file:
    ```bash
    cp .env.example .env
-   # Edit .env with your secrets
    ```
-
-3. **Spin up dependencies**:
+2. Start Postgres and Redis:
    ```bash
    docker-compose up -d
    ```
-
-4. **Run migrations**:
-   ```bash
-   cargo install sea-orm-cli
-   sea-orm-cli migrate up
-   ```
-
-5. **Start the application**:
+3. Run the backend (migrations run automatically on boot):
    ```bash
    cargo run
    ```
 
-## Project Structure
+### Frontend
 
-```text
-src/
-├── auth/        # JWT logic
-├── config/      # Env config loading
-├── controllers/ # HTTP handlers
-├── crypto/      # hashing & encryption
-├── database/    # DB & Redis pools
-├── error/       # App error types
-├── middleware/  # JWT & Rate Limit
-├── models/      # SeaORM Entities
-├── routes/      # Routing config
-├── services/    # Business logic
-└── state/       # App State
+```bash
+cd frontend
+pnpm install
+pnpm dev
 ```
 
-## API Reference
+### CLI
 
-| Endpoint | Method | Auth | Description |
-|----------|--------|------|-------------|
-| `/health` | GET | No | Health check |
-| `/api/auth/register` | POST | No | Register new user |
-| `/api/auth/login` | POST | No | Login (returns JWT) |
-| `/api/profile` | GET | Yes | Get user profile |
-| `/api/keys` | POST | Yes | Store encrypted key |
-| `/api/keys` | GET | Yes | List encrypted keys |
-| `/api/keys/{id}` | GET | Yes | Decrypt and retrieve key |
+```bash
+cargo build --release -p sentrix-cli
+sudo cp target/release/sentrix-cli /usr/local/bin/sentrix
+sentrix login
+```
+
+Or use the all-in-one setup script:
+
+```bash
+./scripts/setup.sh
+```
+
+## Development Tooling
+
+This repo uses **Husky** and **Commitlint** for conventional commits. Install
+the root tooling once (this also activates the git hooks):
+
+```bash
+pnpm install
+```
+
+Commit messages must follow the [Conventional Commits](https://www.conventionalcommits.org/)
+format, e.g. `feat: ...`, `fix: ...`, `chore: ...`.
+
+Run `./scripts/test_e2e.sh` to verify the backend persistence flow end to end.
 
 ## License
 

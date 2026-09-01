@@ -1,16 +1,154 @@
-# Authentication
 
-The Sentrix API uses Bearer Token authentication. All requests must be made over HTTPS.
+The Sentrix API uses two tokens: a short-lived access token (JWT) and a long-lived refresh token (opaque, stored as a SHA-256 hash on the server). If you are integrating the API from a script, a CI runner, or your own application, this is the auth flow you need to implement.
 
-## Personal Access Tokens (PAT)
-Generate tokens in your **Settings > Tokens** dashboard.
+## Login
 
 ```bash
-Authorization: Bearer <your_token>
+curl -X POST http://127.0.0.1:8080/api/auth/login \
+  -H 'Content-Type: application/json' \
+  -c /tmp/cookies \
+  -d '{"identifier":"ada","password":"Sup3rSecret!Pass"}'
 ```
 
-## Scopes
-Tokens can be scoped to specific projects or actions:
-- `secrets:read`: Access to vault values.
-- `secrets:write`: Ability to modify vault content.
-- `audit:read`: Access to the audit trail.
+The `identifier` field accepts an email **or** a username. The response body is:
+
+```json
+{
+  "access_token": "eyJ…",
+  "token_type": "Bearer",
+  "expires_in": 3600,
+  "user": { "id": "…", "email": "…", "role": "User", … }
+}
+```
+
+When the request includes cookies (via `curl -c`), the response also sets a refresh cookie:
+
+```
+Set-Cookie: sentrix_refresh=<opaque>; Path=/; HttpOnly; SameSite=Strict; Max-Age=604800
+```
+
+The body and the cookie are both returned. The body is for non-browser clients (CI, scripts) that want to manage the access token manually. The cookie is for the dashboard's browser flow.
+
+## Using the access token
+
+Send the JWT in the `Authorization` header on every authenticated request:
+
+```bash
+curl http://127.0.0.1:8080/api/profile \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+The access token is valid for 60 minutes by default (`JWT_EXPIRES_IN=60m`).
+
+The token is a standard HS256 JWT with these claims:
+
+```json
+{
+  "sub": "user-uuid",
+  "role": "User",
+  "iss": "sentrix-api",
+  "aud": "sentrix-web",
+  "exp": 1725187223,
+  "iat": 1725183623,
+  "jti": "…"
+}
+```
+
+You can decode it to inspect `exp` and decide when to refresh. Most libraries (`jsonwebtoken` in Rust, `jose` in Node, `PyJWT` in Python) handle this for you.
+
+## Refreshing
+
+When the access token is about to expire, exchange the refresh token for a new pair:
+
+```bash
+curl -X POST http://127.0.0.1:8080/api/auth/refresh \
+  -b /tmp/cookies -c /tmp/cookies \
+  -H 'Content-Type: application/json' -d '{}'
+```
+
+What the server does:
+
+1. Reads the `sentrix_refresh` cookie.
+2. Hashes it with SHA-256 and looks up the row in `refresh_tokens`.
+3. If the row exists and is not revoked, issues a **new** access token in the body and a **new** refresh cookie, and revokes the old one.
+4. Updates your cookie jar (via `-c`) so the next refresh uses the new token.
+
+A successful refresh returns the same shape as a login:
+
+```json
+{ "access_token": "eyJ…", "token_type": "Bearer", "expires_in": 3600, "user": {…} }
+```
+
+### Reuse detection
+
+If you present a refresh token that has already been revoked, the server assumes it was stolen and **revokes every token in the same family**. The next call to `/api/auth/refresh` for any of your devices will fail, and the user is forced to log in again.
+
+If your client ever sees a 401 from `/api/auth/refresh`, treat the session as compromised. Drop the cookies, prompt for a password, log in fresh.
+
+## Logout
+
+```bash
+curl -X POST http://127.0.0.1:8080/api/auth/logout \
+  -b /tmp/cookies -c /tmp/cookies \
+  -H 'Content-Type: application/json' -d '{}'
+```
+
+Returns 204. The current refresh token is revoked server-side; the cookie is cleared by your client (the response has `Set-Cookie: sentrix_refresh=; Max-Age=0`).
+
+## Token storage
+
+| Token | Where it should live | Why |
+| --- | --- | --- |
+| Access (JWT) | In memory in a web client; in an env var in CI | Short-lived. Never `localStorage` (XSS can read it). |
+| Refresh (opaque) | `HttpOnly` cookie in browsers; in a file with `0600` perms in CLI/SaaS | Never reaches JavaScript. SHA-256 hashed at rest. |
+
+## Register
+
+```bash
+curl -X POST http://127.0.0.1:8080/api/auth/register \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"ada","email":"ada@example.com","password":"Sup3rSecret!Pass"}'
+```
+
+- `username` — 3–32 chars, `[A-Za-z0-9_.-]`, must be unique
+- `email` — must be a valid email format and unique
+- `password` — at least 12 chars, must contain a letter and a digit, must not be in a 25-word blocklist of common passwords
+
+Returns 201 with the public profile. The user is created with `email_verified=false` and `role=User`. The user can log in immediately; the dashboard will nag them to verify their email but it is not enforced.
+
+## Account lockout
+
+5 consecutive failed logins lock the account for 15 minutes. The lockout check runs **before** the password is verified, so the response is the same generic `401` for both wrong-identifier and wrong-password. The 6th call (with the right password) returns:
+
+```json
+{ "error": "Unauthorized: Account temporarily locked. Try again later." }
+```
+
+Lockout state is on the user row (`failed_login_attempts`, `locked_until`) and is reset on the next successful login.
+
+## Forgot / reset password
+
+Two endpoints, designed to never reveal whether an email is registered.
+
+```bash
+# Always 200, no matter if the email exists
+curl -X POST http://127.0.0.1:8080/api/auth/forgot-password \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"ada@example.com"}'
+
+# Single-use token emailed to the user (1h expiry)
+curl -X POST http://127.0.0.1:8080/api/auth/reset-password \
+  -H 'Content-Type: application/json' \
+  -d '{"token":"…","new_password":"…"}'
+```
+
+A successful reset also revokes all of the user's sessions.
+
+## Rate limits
+
+| Scope | Default | 429 body |
+| --- | --- | --- |
+| `/api/auth/*` | 30 / 60s per (IP, route) | `429` with `Retry-After` |
+| `/api/*` (authenticated) | 600 / 60s per IP | same |
+
+If you are calling the API from a shared CI runner, expect to hit the auth limit if many jobs log in around the same time. Use a service account and cache the access token across jobs.

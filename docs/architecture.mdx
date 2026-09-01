@@ -1,48 +1,84 @@
-# Security Architecture
 
-Sentrix is built on a "Never Trust, Always Verify" philosophy. Our architecture is designed to ensure that even in the event of a total database compromise, your secrets remain unreadable.
+This page is for developers who want to understand exactly what Sentrix does and does not protect against before they trust it with credentials. Read it once, then come back to it when you have a specific question.
 
-## The Zero-Trust Model
+## Threat model
 
-At its core, Sentrix implements a strict isolation layer between the **Identity Provider**, the **Storage Layer**, and the **Cryptographic Engine**.
+**Assumed compromised:** the database, the application logs, a developer's laptop with a stolen cookie.
 
-### 1. Client-Side Integrity
-When you use the Sentrix CLI, encryption and decryption happen as close to your application as possible. The master key (defined by your organization) is used to derive session keys for secure transmission.
+**Not assumed compromised:** the server process's memory while it is running, the `MASTER_KEY` env var, the developer's password.
 
-### 2. Envelope Encryption
-Sentrix uses **Envelope Encryption** to secure your data at rest.
-- **Data Encryption Key (DEK)**: Every secret is encrypted with its own unique AES-256 key.
-- **Key Encryption Key (KEK)**: The DEK itself is then encrypted with your organization's Master Key.
-- **Result**: To read a single secret, an attacker would need the database entry AND the master key stored in your isolated environment variable.
+The server treats the database as public. Every column that contains a secret is ciphertext, plus a per-row nonce. A `pg_dump` is not enough to read a value.
 
-## Cryptographic Standards
+## What protects secrets at rest
 
-| Feature | Standard |
-| :--- | :--- |
-| **Algorithm** | AES-256-GCM (Galois/Counter Mode) |
-| **Authentication** | Built-in Tagging (GCM ensures integrity) |
-| **Hashing** | Argon2id for password/token derivation |
-| **Entropy** | System-level CSPRNG for Nonces |
+| Concern | Mechanism |
+| --- | --- |
+| Encryption algorithm | **AES-256-GCM**, 96-bit nonce, 128-bit auth tag |
+| Nonce source | OS CSPRNG (`SystemRandom`), fresh per write |
+| Key source | The server's `MASTER_KEY` env var (≥32 bytes hex) |
+| Key handling | Held in process memory only. Never logged. Never returned by any API. |
+| Password hashing | **Argon2id**, m=19456 KiB, t=2, p=1, per-user salt |
+| Constant-time compare | Used for every secret-bearing compare (login, refresh, password reset) |
 
-## The "Blast Radius" Control
+Two secrets with the same plaintext produce different ciphertexts because the nonce is per-write. Rotating a value is a single new write.
 
-Sentrix limits the "Blast Radius" of any potential breach through two mechanisms:
+## What protects sessions
 
-### Project Isolation
-Each project has its own unique UUID and permission set. A compromise of a "Marketing Frontend" project does not grant access to the "Payment Backend" project, even if they belong to the same organization.
+| Concern | Mechanism |
+| --- | --- |
+| Access token | JWT, HS256, claims `sub role iss aud exp iat jti`. Default 60 min lifetime. |
+| Refresh token | 32 random bytes, URL-safe base64, **stored only as SHA-256 hash** in `refresh_tokens` |
+| Refresh cookie | `Path=/; HttpOnly; SameSite=Strict; Max-Age=604800` (one week) |
+| Rotation | Every `/api/auth/refresh` issues a new pair and revokes the old refresh token |
+| Reuse detection | If a revoked refresh token is presented, the **entire token family is revoked and all sessions for the user are killed** |
+| Logout | Revokes the calling refresh token; the cookie is cleared by the client |
 
-### Environment Contexts
-Secrets are further segmented by environments. Your `Production` database password is not even loaded into memory when you are running in a `Development` context.
+The refresh token never reaches JavaScript (HttpOnly) and never crosses CSRF boundaries (SameSite=Strict). The JWT never lives in `localStorage` (it lives in memory in the dashboard and in `~/.sentrix/config.json` for the CLI).
 
-## Compliance & Auditing
+## What protects the login endpoint
 
-Every cryptographic operation is recorded in our **Audit Log**. These logs include:
-- The **Actor** (User or Service Token)
-- The **Action** (Read, Write, Delete, Decrypt)
-- The **Timestamp** (Nanosecond precision)
-- The **IP Address** and **Client Metadata**
+| Concern | Mechanism |
+| --- | --- |
+| Account lockout | 5 wrong passwords in a row → locked for 15 minutes. The lockout check runs **before** the password is verified so a locked account returns the same generic error to a valid credential as to an invalid one. |
+| Constant-time compare | `subtle::ConstantTimeEq` on the password hash |
+| Rate limit (per IP + route) | Atomic Redis Lua `INCR` + conditional `PEXPIRE`. Default 30/min on `/api/auth/*`. Returns 429 with `Retry-After`. |
+| Identifier enumeration | Login accepts email **or** username. The same generic `Invalid credentials` error is returned for both wrong-identifier and wrong-password. |
 
-This ensures that you have a perfect paper trail for SOC2, HIPAA, or GDPR compliance requirements.
+## What protects the network boundary
 
-## Learn More
-For a deep dive into our CLI implementation, check the [CLI Reference](/docs/cli). For information on how to rotate your Master Key, see [Key Rotation](/docs/rotation).
+| Concern | Mechanism |
+| --- | --- |
+| CORS | Explicit allow-list via `CORS_ALLOWED_ORIGINS`. `*` is rejected when `APP_ENV=production`. |
+| Security headers | `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Permissions-Policy` blocking geolocation / microphone / camera. |
+| TLS | Not terminated by Sentrix. Run it behind a reverse proxy (Caddy, nginx, Traefik, ALB) in production. |
+| Body-size limits | Actix's default JSON limit; raise or lower in `main.rs` if you need bulk secret import. |
+
+## What is logged
+
+Every authentication event is written to `auth_events`:
+
+```
+register
+register_verification_sent
+email_verified
+login_success
+login_failure
+logout
+password_reset_requested
+password_reset_completed
+password_changed
+session_revoked
+all_sessions_revoked
+```
+
+Each row has `user_id`, `ip`, `user_agent`, a JSON `meta` blob, and a timestamp. `user_id` is `NULL`-able so events survive user deletion. See [Audit Log](/docs/audit) for the query surface.
+
+## What is not protected
+
+- **A compromised server process.** If an attacker can read the process's environment, they have `MASTER_KEY` and can decrypt the entire DB.
+- **A compromised developer's local machine with an unlocked keychain.** The CLI stores the JWT in plaintext in `~/.sentrix/config.json`. Use a full-disk-encrypted laptop.
+- **A logged request body.** Sentrix does not log request bodies, but a misconfigured reverse proxy might. Be careful with access logs on `/api/auth/login`.
+- **Quantum computers.** AES-256 has a reasonable margin against Grover's algorithm but the longer-term answer is post-quantum KEMs. Not implemented.
+- **Coercion.** Nothing stops an operator with a gun from extracting the master key.
+
+If any of those are in your threat model, Sentrix is not enough on its own.

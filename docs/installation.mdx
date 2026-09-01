@@ -1,55 +1,111 @@
-# Installation Guide
+Install the Sentrix CLI on macOS, Linux, or Windows in a single command. The CLI is one static binary — it talks to a Sentrix server (hosted at `sentrix.dev`, or one you self-host) over HTTPS.
 
-Sentrix is designed for rapid onboarding. Follow these steps to set up your full-stack environment for production or testing.
-
-## 🕹️ Quick Setup (Automated)
-
-We recommend using the provided setup script to initialize all components automatically.
+## Quick install
 
 ```bash
-chmod +x ./setup.sh
-./setup.sh
+curl -fsSL https://sentrix.dev/install.sh | sh
 ```
 
-## 🛠️ Manual Installation
+That is the whole thing. The installer:
 
-### 1. The Backend
-Ensure you have Rust and PostgreSQL installed.
+1. Detects your OS and architecture.
+2. Downloads the latest `sentrix` binary to `~/.sentrix/bin/`.
+3. Prints the one-liner to add it to your `PATH` permanently.
+
+> **Good to know:** The installer never asks for `sudo`. It writes to `~/.sentrix/`, which you already own. If you prefer `/usr/local/bin`, just move the binary there yourself.
+
+## Verify
 
 ```bash
-# Set up your environment variables
-cp .env.example .env
-
-# Run migrations and start the server
-cargo run --release
+sentrix --version
+sentrix help
 ```
 
-### 2. The Native CLI
-The Sentrix CLI (`sentrix`) is the primary way developers interact with their vaults.
+You should see the version string and the full command list (`login`, `init`, `set`, `pull`, `list`, `run`, `remove`, `uninstall`).
+
+## Add to your PATH (so it sticks across shells)
+
+The installer prints the exact line for your shell, but the short version is:
 
 ```bash
-# Build the binary
-cargo build --release -p sentrix-cli
+# bash
+echo 'export PATH="$HOME/.sentrix/bin:$PATH"' >> ~/.bashrc && source ~/.bashrc
 
-# Install globally
-sudo mv target/release/sentrix /usr/local/bin/sentrix
+# zsh
+echo 'export PATH="$HOME/.sentrix/bin:$PATH"' >> ~/.zshrc && source ~/.zshrc
+
+# fish
+fish_add_path ~/.sentrix/bin
 ```
 
-### 3. The Web Dashboard
-The dashboard provides a high-fidelity interface for secret management and visibility.
+> **Tip:** On macOS, `~/.zshrc` is read by interactive shells but the login shell may use `~/.zprofile` instead. If `sentrix` works in a new terminal tab but not in your first one, add the line to `~/.zprofile` too.
+
+## Manual install
+
+If you can't pipe from the network (locked-down CI runner, air-gapped machine, etc.):
+
+1. Grab the binary for your platform from the [GitHub Releases page](https://github.com/sentrix/sentrix/releases/latest).
+2. Extract and move it somewhere in your `PATH`:
 
 ```bash
-cd frontend
-pnpm install
-pnpm build
-pnpm start
+mv sentrix-linux-x86_64 /usr/local/bin/sentrix
+chmod +x /usr/local/bin/sentrix
+sentrix --version
 ```
 
-## 🌐 Deployment Logic
+## Build from source
 
-When you are ready to move to production:
-1.  **Containerize**: Use the provided `Dockerfile`.
-2.  **Environment Isolation**: Ensure your production `MASTER_KEY` is rotated and managed via a secure KMS.
-3.  **Site Architecture**: Point your frontend to your backend domain (e.g., `API_URL=https://api.sentrix.sh`).
+If you have the Rust toolchain and want the version that matches this commit:
 
-For a detailed walkthrough, see our [Deployment Architecture](/docs/architecture).
+```bash
+git clone https://github.com/sentrix/sentrix.git
+cd sentrix
+cargo install --path sentrix-cli
+sentrix --version
+```
+
+`cargo install` puts the binary in `~/.cargo/bin/`, which `rustup` already adds to your `PATH`.
+
+## Point the CLI at a server
+
+The CLI ships with the hosted default (`https://api.sentrix.dev/api`). To use your own self-hosted server, set the API URL before you log in:
+
+```bash
+export SENTRIX_API_URL=https://sentrix.internal.example.com/api
+sentrix login
+```
+
+To make it permanent, drop the `export` line in your shell rc file alongside the `PATH` line.
+
+## Update
+
+The CLI has a built-in self-update path. Run it the same way you installed it:
+
+```bash
+curl -fsSL https://sentrix.dev/install.sh | sh
+```
+
+It overwrites the binary in place. Your config (`~/.sentrix/config.json`) and your project marker (`.sentrix.json`) are never touched.
+
+## Uninstall
+
+```bash
+sentrix uninstall
+```
+
+That removes `~/.sentrix/` (your login token, your project links) and the binary itself. To finish, remove the `PATH` line you added to your shell rc.
+
+## Troubleshooting
+
+| Symptom | Fix |
+| --- | --- |
+| `sentrix: command not found` | The `PATH` line is not loaded in the current shell. `source` your rc file, or open a new terminal. |
+| `permission denied` when running `sentrix` | The binary lost its execute bit. `chmod +x ~/.sentrix/bin/sentrix` (or whatever path you installed it to). |
+| Installer says "Unsupported architecture" | Your platform isn't published yet. Build from source, or open an issue with your `uname -m` output. |
+| `failed to fetch … connection refused` from a corporate network | Your egress is filtered. Download the binary manually from the releases page, or build from source behind the firewall. |
+| `sentrix login` returns `401` | The CLI is talking to a different server than the one your account lives on. Check `echo $SENTRIX_API_URL`. |
+
+## Next
+
+- [Your first secret](/docs/getting-started) — login, init, set, pull, in five minutes.
+- [Using the CLI](/docs/cli) — every command, every flag.

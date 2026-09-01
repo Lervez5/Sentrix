@@ -1,58 +1,151 @@
-# Sentrix CLI (The Developer Toolkit)
 
-The Sentrix CLI is a powerful, Rust-based tool designed to bridge the gap between your secure cloud vaults and your local development environment.
+The `sentrix` binary is the primary way for a developer to interact with Sentrix from a terminal. It authenticates against the API, stores a JWT locally, and exposes the secret-management primitives as simple subcommands.
 
-## Installation
+This page is a complete reference — every command, every flag, every env var, every exit code.
+
+## Build & install
 
 ```bash
-# Using curl (Linux & macOS)
-curl -fsSL https://get.sentrix.sh | sh
-
-# Verify installation
+cargo build --release -p sentrix-cli
+sudo mv target/release/sentrix /usr/local/bin/
 sentrix --version
 ```
 
-## Core Commands
+The CLI has no runtime dependencies beyond the system OpenSSL/Cairo libs that `reqwest` links against.
 
-### 1. `sentrix login`
-Authenticate your local machine with your Sentrix account. This generates a secure session token stored in `~/.sentrix/config.json`.
+## Configuration
+
+The CLI reads one env var:
+
+| Var | Default | Purpose |
+| --- | --- | --- |
+| `SENTRIX_API_URL` | `http://127.0.0.1:8080/api` | API base URL |
+
+It writes one file:
+
+`~/.sentrix/config.json`:
+
+```json
+{
+  "token": "eyJ…"
+}
+```
+
+This file is **plaintext**. Anyone who can read your home directory can read your JWT. Use full-disk encryption.
+
+## Global flags
+
+| Flag | Effect |
+| --- | --- |
+| `-h`, `--help` | Help for the binary or any subcommand. |
+| `-V`, `--version` | Print version and exit. |
+
+## Commands
+
+### `sentrix login`
+
+Authenticate the CLI against the API. Prompts for an identifier (email **or** username) and a password.
 
 ```bash
 $ sentrix login
-🔒 Email: user@example.com
-🔒 Password: **************
-✅ Authentication successful!
+🔒 Starting Sentrix Authentication...
+Email or username: ada@example.com
+Password: ************
+📡 Authenticating with backend...
+✅ Successfully authenticated. Token saved to ~/.sentrix/config.json
 ```
 
-### 2. `sentrix init`
-Link your current directory to a Sentrix project. This creates a `.sentrix.json` file containing your Project ID.
+There are no flags. The token is written to `~/.sentrix/config.json`. If you want to log in as a different user, delete the file or call `sentrix login` again — the new token overwrites the old one (and the old one is still valid until it expires on the server).
+
+### `sentrix init`
+
+Create a `.sentrix.json` in the current working directory binding the directory to a project. The CLI uses this file for every subsequent command.
 
 ```bash
 $ sentrix init
-🚀 Select Project: [sentrix-web-platform]
-✅ Project linked!
+🚀 Initializing Sentrix Project...
+Project ID: 7a3f0e1c-…
+✅ Project initialized. Config saved to .sentrix.json
 ```
 
-### 3. `sentrix pull`
-Fetch all secrets from your project vault and write them to a local `.env` file. This command handles bulk decryption automatically.
+Generated file:
+
+```json
+{
+  "project_id": "7a3f0e1c-…"
+}
+```
+
+Add `.sentrix.json` to `.gitignore` if the project ID is environment-specific, or commit it if it is the same across the team.
+
+### `sentrix pull [--env <name>]`
+
+Fetch every secret in the linked project (optionally filtered by environment) and write a `.env` file in the current directory. Existing `.env` is overwritten.
 
 ```bash
-$ sentrix pull
-📥 Fetching secrets for [Production]...
-✅ 12 secrets synced to .env
+sentrix pull                  # all secrets
+sentrix pull --env production # only the production environment
 ```
 
-### 4. `sentrix run`
-Inject secrets directly into a process without writing to disk. This is the recommended way to run applications in production.
+Each line in `.env` is `KEY=VALUE` with no quoting. If your value contains `\n` or `=`, this will break — use `sentrix run` instead.
+
+### `sentrix list [--env <name>] [--reveal]`
+
+Print a table of secrets in the linked project. Values are masked by default; pass `--reveal` (or `-r`) to print them in plaintext.
 
 ```bash
-$ sentrix run -- pnpm dev
-⚡ Injecting 12 secrets...
-🚀 Starting pnpm dev...
+$ sentrix list
+SECRET KEY                     VALUE
+------------------------------------------------------------
+DATABASE_URL                   ••••••••••••••••
+JWT_SECRET                     ••••••••••••••••
+
+$ sentrix list --reveal
+SECRET KEY                     VALUE
+------------------------------------------------------------
+DATABASE_URL                   postgres://…
+JWT_SECRET                     8f3a…
 ```
 
-### 5. `sentrix uninstall`
-Completely remove the Sentrix CLI configuration from your local machine.
+`-e` is a shortcut for `--env`.
+
+### `sentrix set <name> <value> [--env <name>]`
+
+Encrypt and persist a new secret. The server returns 409 if a secret with the same name already exists in the target environment; in that case, run `sentrix set` again to overwrite (it will be accepted as an update).
+
+```bash
+sentrix set DATABASE_URL "postgres://user:pass@host/db"
+sentrix set DATABASE_URL "postgres://…" --env production
+```
+
+If `--env` is omitted, the secret is **global** to the project (no environment).
+
+### `sentrix remove <name> [--env <name>]`
+
+Look up a secret by name in the target environment and delete it. The CLI does the UUID lookup for you.
+
+```bash
+sentrix remove DATABASE_URL
+sentrix remove DATABASE_URL --env production
+```
+
+Errors if the name is not found.
+
+### `sentrix run [--env <name>] -- <cmd> [args...]`
+
+Fetch every secret for the linked project (optionally filtered by environment), then `exec` the given command with each secret set as an environment variable. **Nothing is written to disk.**
+
+```bash
+sentrix run -- pnpm dev
+sentrix run --env production -- node server.js
+sentrix run --env staging -- bash -c 'echo "$DATABASE_URL"'
+```
+
+The `--` separates the CLI's flags from the child command. The first positional after `--` is the executable, the rest are its arguments. Resolution order for secret names is the standard project → environment → global fallback.
+
+### `sentrix uninstall`
+
+Remove `~/.sentrix/` (including `config.json`) and print a reminder to remove the binary from `$PATH`. Interactive: confirms with `yes` before deleting.
 
 ```bash
 $ sentrix uninstall
@@ -60,12 +153,16 @@ $ sentrix uninstall
 Are you sure you want to proceed? (yes/no): yes
 🧹 Cleaning up configuration...
 ✅ Sentrix configuration removed.
+💡 To finish uninstallation, please remove the 'sentrix' binary from your PATH.
 ```
 
-## Why use the CLI?
-- **Zero Disk Leakage**: Use `sentrix run` to keep secrets in memory only.
-- **Environment Parity**: Ensure every developer on your team uses the exact same encrypted values.
-- **CI/CD Integration**: Easily pull secrets during build steps without hardcoding environment variables.
+## Exit codes
 
-> [!TIP]
-> You can use `sentrix pull --path .env.local` to specify a custom output file.
+| Code | When |
+| --- | --- |
+| `0` | Success |
+| `1` | Not logged in (no token in config) |
+| `2` | API error (non-2xx response, network failure, parse error) |
+| `3` | User cancelled a prompt (e.g. `^C` on the password) |
+
+The CLI never panics on a normal error path. A non-zero exit is always paired with a human-readable message on stderr.

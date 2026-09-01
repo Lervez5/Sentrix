@@ -1,29 +1,37 @@
-# Introduction to Sentrix
+# Welcome to the Sentrix documentation!
 
-Sentrix is a decentralized, zero-trust secrets management platform engineered for modern infrastructure. In an era where "leaked .env files" are the leading cause of security breaches, Sentrix provides a cryptographic fortress for your most sensitive credentials.
+The Sentrix CLI is one static binary that talks to a Sentrix server — hosted at `sentrix.dev`, or one you self-host — over HTTPS. No agent, no daemon, no Docker.
 
-## Why Sentrix?
+```bash
+curl -fsSL https://sentrix.dev/install.sh | sh
+sentrix login
+sentrix init
+sentrix set DATABASE_URL postgres://…
+sentrix run -- pnpm dev
+```
 
-Traditional secret management often relies on centralized "Vaults" that become a single point of failure. Sentrix reimagines this by combining **Project Isolation** with **Zero-Trust Access Control**.
+That is the whole loop. The rest of these pages go one level deeper.
 
-### Core Architecture
-1. **Isolated Workspaces**: Secrets are never shared across projects. Each project resides in its own cryptographic namespace.
-2. **Zero-Knowledge Encryption**: Your secrets are encrypted on the client-side (or in-transit) and sealed with a master key that never leaves your controlled environment.
-3. **Multi-Environment Native**: Unlike standard key-value stores, Sentrix is built for the SDLC. Manage `Development`, `Staging`, and `Production` values for the same key seamlessly.
+## What Sentrix is
 
-## Key Features
+A secrets manager shaped the way `git` is shaped:
 
-### 🔒 Enterprise Encryption
-Every secret is encrypted using **AES-256-GCM**. We use unique nonces for every single entry, ensuring that even if two secrets have the same value, their encrypted counterparts will look completely different.
+- **One binary** you install and run from the command line.
+- **One server** that holds the encrypted vault, the audit log, and the user accounts.
+- **Many projects** on the server, each linked to a directory on your machine with `sentrix init` (which writes a `.sentrix.json` marker, the same way `git init` writes `.git/`).
 
-### 🚀 Developer Velocity
-Security shouldn't slow you down. The Sentrix CLI allows you to:
-- **Inject secrets** directly into processes: `sentrix run npm start`
-- **Sync environments** instantly: `sentrix pull --env staging`
-- **Manage vaults** without leaving your terminal.
+You can use the hosted server at `sentrix.dev` for free while the project is in beta, or you can [self-host the API and dashboard](/docs/architecture#self-hosting-the-server) on your own infrastructure.
 
-### 🕵️ Permanent Audit Trails
-Transparency is security. Sentrix logs every access, modification, and decryption event. These logs are immutable and can be exported for SOC2 or ISO27001 compliance reporting.
+## Next steps
 
-## Getting Started
-Ready to secure your first project? Head over to the [Installation Guide](/docs/installation) to set up the CLI, or follow the [Getting Started](/docs/getting-started) guide for a quick tour of the dashboard.
+Read these in order. Each is a single page and ends with a working state.
+
+- [Installation](/docs/installation) — install the CLI, add it to your `PATH`, point it at a server.
+- [Your first secret](/docs/getting-started) — login, init, set, pull. Five minutes, top to bottom.
+- [Using the CLI](/docs/cli) — every command, every flag.
+- [Using the API](/docs/api-reference) — the full endpoint list, request and response shapes.
+- [API authentication](/docs/api-auth) — access JWTs, refresh cookies, reuse detection.
+- [Environments](/docs/environments) — `production` vs `staging` vs `development`, the `--env` flag.
+- [Secrets reference](/docs/secrets) — the data model, naming rules, encryption details.
+- [Security model](/docs/architecture) — threat model, what protects what, self-hosting notes.
+- [Audit log](/docs/audit) — every event Sentrix records, and how to query it.

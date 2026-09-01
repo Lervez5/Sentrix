@@ -1,54 +1,126 @@
-# Getting Started with Sentrix
 
-This guide will walk you through the end-to-end flow of securing a microservice using Sentrix, from initial project creation to local development injection.
+This is the shortest path from "I just installed Sentrix" to "I have a secret in the vault that I can read back." Five minutes, five steps.
 
-## Prerequisites
-- A Sentrix account (Register at [app.sentrix.io](http://localhost:3000/register))
-- Sentrix CLI installed (`npm install -g @sentrix/cli` or via binary)
+## 0. Pre-flight
 
-## Step 1: Create your First Project
-Head to your [Dashboard](/dashboard) and click the **"New Project"** button. 
-- **Project Name**: Choose something descriptive like `payment-gateway` or `user-service`.
-- **Visibility**: Decide if this project should be visible to your entire organization or strictly private.
+Make sure you have:
 
-Once created, you'll be assigned a **Project ID** (a UUID). You'll need this to link your local environment.
+- A running API on `http://127.0.0.1:8080` (see [Installation](/docs/installation))
+- A running dashboard on `http://127.0.0.1:3000` **or** the CLI built (`./target/release/sentrix`)
 
-## Step 2: Initialize the Local Workspace
-Navigate to your source code directory and run:
-```bash
-sentrix init
-```
-The CLI will prompt you for your **Project ID**. This creates a `.sentrix.json` file in your root directory. **Do not ignore this file**; it tells the CLI which vault to pull from.
+If you don't have either, this guide still works — you can do everything with `curl`.
 
-## Step 3: Define Environments
-Before adding secrets, define your environments. By default, Sentrix suggests:
-- `Development` (Local testing)
-- `Staging` (QA/UAT)
-- `Production` (Live)
+## 1. Create an account
 
-You can manage these in the **Environments** tab of your project dashboard.
+**Via the dashboard:** open `http://127.0.0.1:3000/register`, pick a username, email, and a password ≥12 chars containing at least one letter and one digit.
 
-## Step 4: Adding your First Secret
-You can add secrets via the Dashboard UI or the CLI.
-**Via Dashboard**:
-1. Go to the **Secrets** tab.
-2. Click **"Add Secret"**.
-3. Choose the **Context** (Environment).
-4. Enter the **Key** (e.g., `DATABASE_URL`) and the **Value**.
-
-**Via CLI**:
-```bash
-sentrix set DATABASE_URL "postgres://user:pass@localhost:5432/db" --env development
-```
-
-## Step 5: Injecting Secrets into your App
-This is where the magic happens. Instead of maintaining a `.env` file that can be leaked, run your application through the Sentrix wrapper:
+**Via curl:**
 
 ```bash
-sentrix run --env development npm start
+curl -X POST http://127.0.0.1:8080/api/auth/register \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"ada","email":"ada@example.com","password":"Sup3rSecret!Pass"}'
 ```
 
-Sentrix will fetch the secrets, decrypt them in memory, and inject them into the process environment variables. They never touch the disk.
+Either way, you can log in immediately — email verification is optional in development.
 
-## Next Steps
-Now that you're up and running, explore [Environment Scoping](/docs/environments) to learn how to manage complex multi-region secrets, or check out our [Security Architecture](/docs/architecture).
+## 2. Log in and capture a token
+
+**Dashboard:** `http://127.0.0.1:3000/login`. The access token is held in memory by the React app.
+
+**CLI:**
+
+```bash
+./target/release/sentrix login
+# Email or username: ada
+# Password: ************
+# ✅ Successfully authenticated. Token saved to ~/.sentrix/config.json
+```
+
+**curl:**
+
+```bash
+curl -X POST http://127.0.0.1:8080/api/auth/login \
+  -H 'Content-Type: application/json' \
+  -c /tmp/cookies \
+  -d '{"identifier":"ada","password":"Sup3rSecret!Pass"}' | jq
+```
+
+Save the `access_token` from the response into `$TOKEN` for the rest of the session:
+
+```bash
+TOKEN=$(curl -s -X POST http://127.0.0.1:8080/api/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"identifier":"ada","password":"Sup3rSecret!Pass"}' | jq -r .access_token)
+```
+
+The `curl -c /tmp/cookies` form additionally captures the refresh cookie for later rotation.
+
+## 3. Create a project
+
+A **project** is a bucket of secrets. One project per app or service is a sensible default.
+
+**Dashboard:** New Project, name it `payment-gateway`. Copy the UUID it gives you.
+
+**curl:**
+
+```bash
+PROJECT=$(curl -s -X POST http://127.0.0.1:8080/api/projects \
+  -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"payment-gateway"}' | jq -r .id)
+
+echo $PROJECT
+```
+
+## 4. Store a secret
+
+**Dashboard:** open the project, switch to the **Secrets** tab, click **Add Secret**, name it `DATABASE_URL`, value `postgres://user:pass@localhost:5432/dev_db`.
+
+**CLI:** link the directory first, then set the secret.
+
+```bash
+mkdir payment-gateway && cd payment-gateway
+echo "{\"project_id\":\"$PROJECT\"}" > .sentrix.json
+../target/release/sentrix set DATABASE_URL "postgres://user:pass@localhost:5432/dev_db"
+# ✓ Secret 'DATABASE_URL' successfully stored and encrypted.
+```
+
+**curl:**
+
+```bash
+curl -X POST http://127.0.0.1:8080/api/projects/$PROJECT/keys \
+  -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"DATABASE_URL","value":"postgres://user:pass@localhost:5432/dev_db"}'
+```
+
+## 5. Read it back
+
+**Dashboard:** the secret row in the project table shows the value when you click the row.
+
+**CLI:**
+
+```bash
+../target/release/sentrix list --reveal
+# DATABASE_URL                   postgres://user:pass@localhost:5432/dev_db
+```
+
+**curl:**
+
+```bash
+# Without values (metadata only)
+curl http://127.0.0.1:8080/api/projects/$PROJECT/keys \
+  -H "Authorization: Bearer $TOKEN" | jq
+
+# With values
+curl "http://127.0.0.1:8080/api/projects/$PROJECT/keys/decrypted" \
+  -H "Authorization: Bearer $TOKEN" | jq
+```
+
+## Next steps
+
+- Wire it into your dev loop: see [CLI Reference](/docs/cli) for `sentrix run -- <cmd>`.
+- Split per environment: [Environment Scoping](/docs/environments).
+- Integrate with CI: [REST API](/docs/api-reference).
+- Review the [Security Architecture](/docs/architecture) before putting anything sensitive in.

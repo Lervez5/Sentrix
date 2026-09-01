@@ -1,13 +1,110 @@
-# Audit Logs
 
-Every interaction with your secrets is captured in the Sentrix immutable audit trail.
+Every authentication event in Sentrix is written to the `auth_events` table. As a developer you usually don't need to query this table yourself — the dashboard shows you your own events at **Dashboard → Profile → Audit log** — but the table is also exposed via `GET /api/profile/audit-log` and is queryable directly with `psql`.
 
-## Tracked Events
+## What gets recorded
 
--   **Secret Created**: Path, Creator, and Timestamp.
--   **Secret Read**: The system records which service or user accessed the value.
--   **Decryption Attempt**: Failed attempts are immediately flagged.
--   **Key Rotation**: History of RSA key versions.
+| Event | Fired when |
+| --- | --- |
+| `register` | A new user is created via `/api/auth/register`. |
+| `register_verification_sent` | The verification email is dispatched (success or skip). |
+| `email_verified` | A user clicks the verification link. |
+| `login_success` | A `/api/auth/login` call returns 200. |
+| `login_failure` | A `/api/auth/login` call returns 401, including locked-account rejections. The `meta.reason` field is one of `wrong_password`, `unknown_user`, `locked`. |
+| `logout` | `/api/auth/logout` revokes a refresh token. |
+| `password_reset_requested` | `/api/auth/forgot-password` is called. |
+| `password_reset_completed` | A reset token is consumed via `/api/auth/reset-password`. |
+| `password_changed` | A logged-in user changes their password via `/api/change-password`. |
+| `session_revoked` | A user revokes a single session via `DELETE /api/sessions/{id}`. |
+| `all_sessions_revoked` | A user revokes every session (e.g. on password change). |
 
-## Exporting Logs
-Audit logs can be exported as cryptographically signed JSON or streamed to external SOC platforms like Datadog or Splunk.
+## Schema
+
+```sql
+CREATE TABLE auth_events (
+    id          uuid PRIMARY KEY,
+    user_id     uuid REFERENCES users(id) ON DELETE SET NULL,
+    event       varchar NOT NULL,
+    ip          varchar,
+    user_agent  varchar,
+    meta        jsonb,
+    created_at  timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX idx_auth_event_user    ON auth_events (user_id);
+CREATE INDEX idx_auth_event_created ON auth_events (created_at);
+```
+
+`user_id` is `NULL`-able, so events survive a user being deleted — useful for forensics. `meta` is a free-form JSON blob used for context that doesn't fit in the other columns (e.g. the failure reason on `login_failure`).
+
+## Reading your own events
+
+```bash
+curl http://127.0.0.1:8080/api/profile/audit-log \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+Returns the last 100 events for the authenticated user, newest first:
+
+```json
+[
+  {
+    "id": "…",
+    "event": "login_success",
+    "ip": "127.0.0.1",
+    "user_agent": "Mozilla/5.0 …",
+    "meta": null,
+    "created_at": "2026-09-01T07:38:30Z"
+  },
+  {
+    "id": "…",
+    "event": "login_failure",
+    "ip": "127.0.0.1",
+    "user_agent": "Mozilla/5.0 …",
+    "meta": { "reason": "wrong_password" },
+    "created_at": "2026-09-01T07:38:29Z"
+  }
+]
+```
+
+## Querying directly (operator access)
+
+The API does not yet expose a cross-user audit endpoint. To investigate across users, hit the database:
+
+```bash
+# Last 24 hours, grouped by event
+psql -d sentrix -c "
+  SELECT event, count(*)
+  FROM auth_events
+  WHERE created_at > now() - interval '24 hours'
+  GROUP BY 1
+  ORDER BY 2 DESC;
+"
+
+# All recent failures for one user
+psql -d sentrix -c "
+  SELECT event, ip, meta, created_at
+  FROM auth_events
+  WHERE user_id = '00000000-0000-0000-0000-000000000000'
+    AND event = 'login_failure'
+  ORDER BY created_at DESC
+  LIMIT 20;
+"
+
+# Lockout events (meta->>'reason' = 'locked')
+psql -d sentrix -c "
+  SELECT user_id, ip, created_at
+  FROM auth_events
+  WHERE event = 'login_failure'
+    AND meta->>'reason' = 'locked'
+  ORDER BY created_at DESC
+  LIMIT 20;
+"
+```
+
+## What is *not* in the audit log (yet)
+
+- Secret reads, writes, deletes, or decrypts. Today, only auth events are recorded. If you need a per-secret audit, add it in `src/services/key_service.rs` and extend the schema.
+- Admin actions on users (e.g. role changes). Not implemented.
+- Cross-tenant access. The audit log is per-user only; there is no global "all activity" view in the API.
+
+These are obvious next steps; the table is set up to take them without a migration.

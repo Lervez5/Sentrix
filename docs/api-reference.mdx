@@ -1,27 +1,173 @@
-# API Reference
 
-Integrate Sentrix directly into your custom tools and orchestration layers using our RESTful API.
+The Sentrix API is a single Actix-Web service that exposes the full secret-management surface as JSON over HTTP. If you are integrating Sentrix into a CI pipeline, an internal tool, or your own application, this is the page you need.
 
 ## Base URL
-All API requests should be made to:
-`https://api.sentrix.sh/v1`
+
+```
+http://127.0.0.1:8080/api
+```
+
+Set this at deploy time via the `SERVER_PORT` env var (default `8080`) and the hostname your reverse proxy listens on.
+
+## Conventions
+
+- All request and response bodies are JSON with `Content-Type: application/json`.
+- IDs are UUIDv4 strings.
+- Timestamps are RFC 3339 UTC (`2026-09-01T07:38:23.081880Z`).
+- List endpoints return the full collection. There is no pagination yet — add it if your project has thousands of secrets.
+- Errors are a JSON object with a single `error` field and an appropriate HTTP status code:
+
+```json
+{ "error": "Unauthorized: Invalid credentials" }
+```
+
+| Status | Meaning |
+| --- | --- |
+| `400` | Bad request (validation failure, malformed JSON) |
+| `401` | Missing or invalid auth |
+| `403` | Authenticated, but not allowed |
+| `404` | Not found |
+| `409` | Conflict (e.g. duplicate name) |
+| `422` | Unprocessable entity |
+| `429` | Rate-limited |
+| `500` | Server error |
 
 ## Authentication
-Sentrix uses Bearer Token authentication. Generate a Personal Access Token (PAT) from your [Settings](/dashboard/settings).
+
+Send a JWT in the `Authorization` header on every authenticated request:
 
 ```bash
-curl -H "Authorization: Bearer YOUR_TOKEN" \
-     https://api.sentrix.sh/v1/projects
+curl http://127.0.0.1:8080/api/profile \
+  -H "Authorization: Bearer $TOKEN"
 ```
+
+See [API Authentication](/docs/api-auth) for the full login / refresh / logout flow and how to handle the refresh cookie.
 
 ## Endpoints
 
-### List Projects
-`GET /projects`
-Returns a list of all vaults you have access to.
+### Auth (no JWT required)
 
-### Get Secret
-`GET /secrets/{project_id}/{key}`
-Returns the encrypted envelope for a specific secret.
+| Method | Path | Body | Notes |
+| --- | --- | --- | --- |
+| `POST` | `/api/auth/register` | `{username, email, password}` | Returns 201 with the public profile (no `password_hash`). |
+| `POST` | `/api/auth/login` | `{identifier, password}` | `identifier` is email **or** username. Returns `{access_token, expires_in, user}` and sets the `sentrix_refresh` cookie. |
+| `POST` | `/api/auth/refresh` | `{}` | Reads the refresh cookie. Rotates and returns a new access token + new cookie. |
+| `POST` | `/api/auth/logout` | `{}` | Revokes the current refresh token. Returns 204. |
+| `POST` | `/api/auth/forgot-password` | `{email}` | Always 200 (no user enumeration). Sends a reset email if the user exists. |
+| `POST` | `/api/auth/reset-password` | `{token, new_password}` | Single-use. Expires in 1h. |
+| `POST` | `/api/auth/verify-email` | `{token}` | Single-use. Expires in 24h. |
+| `POST` | `/api/auth/resend-verification` | `{}` | Re-sends the verification email to the calling user. Requires auth. |
 
-For more details, check our [Authentication](/docs/api-auth) guide.
+### Profile and sessions (JWT required)
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| `GET` | `/api/profile` | The authenticated user's public profile. |
+| `GET` | `/api/profile/audit-log` | Last 100 auth events for the user. |
+| `POST` | `/api/change-password` | `{current_password, new_password}`. Revokes all sessions. |
+| `GET` | `/api/sessions` | List active refresh-token sessions (id, user agent, created at). |
+| `DELETE` | `/api/sessions/{id}` | Revoke a single session. |
+
+### Projects
+
+| Method | Path | Body | Notes |
+| --- | --- | --- | --- |
+| `POST` | `/api/projects` | `{name}` | Create. Returns the new project with its UUID. |
+| `GET` | `/api/projects` | — | List the caller's projects. |
+| `GET` | `/api/projects/{id}` | — | One project. |
+| `DELETE` | `/api/projects/{id}` | — | Hard delete (cascade to environments and secrets). |
+
+### Environments
+
+| Method | Path | Body | Notes |
+| --- | --- | --- | --- |
+| `POST` | `/api/projects/{id}/environments` | `{name}` | Create. Names are case-insensitive on lookup. |
+| `GET` | `/api/projects/{id}/environments` | — | List. |
+| `GET` | `/api/environments/{id}` | — | One. |
+| `DELETE` | `/api/environments/{id}` | — | Soft delete (orphans the secrets). |
+
+### Keys / secrets
+
+| Method | Path | Body | Notes |
+| --- | --- | --- | --- |
+| `POST` | `/api/projects/{id}/keys` | `{name, value, environment_id?}` | Create. 409 on duplicate. |
+| `GET` | `/api/projects/{id}/keys?env_id=<uuid>` | — | List metadata, no values. |
+| `GET` | `/api/projects/{id}/keys/decrypted?env_id=<uuid>` | — | List with plaintext values. |
+| `GET` | `/api/keys/{id}` | — | Decrypt one. |
+| `PATCH` | `/api/keys/{id}` | `{name?, value?}` | Update. Re-encrypts with a new nonce. |
+| `DELETE` | `/api/keys/{id}` | — | Hard delete. |
+
+### Stats and content
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| `GET` | `/api/stats` | Aggregate counts (projects, environments, secrets, users). |
+| `GET` | `/api/content/{type}` | List public content blocks (e.g. `doc`, `blog`, `changelog`). |
+| `GET` | `/api/content/{type}/{slug}` | One public content block. |
+| `POST` | `/api/content` | Create a content block. **Admin-only.** |
+| `PUT` | `/api/content/{id}` | Update. **Admin-only.** |
+| `DELETE` | `/api/content/{id}` | Delete. **Admin-only.** |
+
+### Ops
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| `GET` | `/health` | Liveness. Returns `{"status":"ok"}`. No auth. |
+
+## Rate limits
+
+Two scopes, both per-IP via Redis:
+
+| Scope | Default | Override env |
+| --- | --- | --- |
+| `/api/auth/*` | 30 requests / 60 s per (IP, route) | `RATE_LIMIT_AUTH_LIMIT`, `RATE_LIMIT_AUTH_PERIOD` |
+| `/api/*` (authenticated) | 600 requests / 60 s per IP | `RATE_LIMIT_API_LIMIT`, `RATE_LIMIT_API_PERIOD` |
+
+A 429 response looks like:
+
+```http
+HTTP/1.1 429 Too Many Requests
+Retry-After: 12
+X-RateLimit-Limit: 30
+X-RateLimit-Remaining: 0
+X-RateLimit-Reset: 1725183623
+```
+
+## Versioning
+
+The API is currently **unversioned** (`/api/...`). The first breaking change will bump the path to `/api/v1/...`. Until then, additive endpoints are safe to depend on. Anything documented on this page is part of the contract.
+
+## A complete example
+
+```bash
+# 1. Register
+curl -X POST http://127.0.0.1:8080/api/auth/register \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"ada","email":"ada@example.com","password":"Sup3rSecret!Pass"}'
+
+# 2. Log in, capture the token and refresh cookie
+curl -X POST http://127.0.0.1:8080/api/auth/login \
+  -H 'Content-Type: application/json' \
+  -c /tmp/cookies \
+  -d '{"identifier":"ada","password":"Sup3rSecret!Pass"}'
+
+# 3. Create a project
+PROJECT=$(curl -s -X POST http://127.0.0.1:8080/api/projects \
+  -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"payment-gateway"}' | jq -r .id)
+
+# 4. Store a secret
+curl -X POST http://127.0.0.1:8080/api/projects/$PROJECT/keys \
+  -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"DATABASE_URL","value":"postgres://…"}'
+
+# 5. Read it back
+curl "http://127.0.0.1:8080/api/projects/$PROJECT/keys/decrypted" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+## Client libraries
+
+There is no official SDK. The CLI is the only first-party client. For other languages, hit the API directly — it is a plain JSON service and any HTTP client will do. The auth flow is "two tokens" (see [API Authentication](/docs/api-auth)) which is a few dozen lines of code in any language.

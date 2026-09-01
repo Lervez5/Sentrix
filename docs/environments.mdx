@@ -1,53 +1,117 @@
-# Environment Scoping
 
-One of the most powerful features of Sentrix is its ability to handle different values for the same secret identifier across multiple lifecycle stages. This is called **Environment Scoping**.
+An **environment** in Sentrix is a label inside a project. You use it to keep different values of the same secret name apart — typically one per deployment stage (`production`, `staging`, `development`).
 
-## Why use Scoping?
+This page is for developers wiring environments into their workflow: how to create them, how resolution works, and how the CLI's `--env` flag maps to a UUID.
 
-In a typical application, your code references a constant like `DB_PASSWORD`. However, the actual value of `DB_PASSWORD` changes depending on where the code is running:
-- **Local**: `password123`
-- **Staging**: `qa-db-pass-2024`
-- **Production**: `!A8#f2Lp$0Z-secure`
+## Resolution order
 
-Sentrix allows you to store all three values under the name `DB_PASSWORD` but segment them by environment.
+When a secret lookup happens, the server checks in this order:
 
-## Hierarchy of Secrets
+1. **(project, environment, name)** — environment-specific value.
+2. **(project, NULL, name)** — global fallback.
+3. **Not found** — the lookup returns 404.
 
-Sentrix follows a strict hierarchy when resolving which secret value to provide to your application:
+The order is fixed: environment-specific always wins. A global value is only used when there is no environment-specific value with the same name.
 
-1. **Environment Specific**: If a secret exists for the requested environment (e.g., `Production`), that value is prioritized.
-2. **Global Fallback**: If no environment-specific value is found, Sentrix checks for a "Global" version of that secret (one with no environment ID).
-3. **Undefined**: If neither exists, the variable will not be injected.
+## Endpoints
 
-## Managing Environments
+| Method | Path | Body | Notes |
+| --- | --- | --- | --- |
+| `POST` | `/api/projects/{id}/environments` | `{ "name": str }` | Create. Names are case-insensitive on lookup. |
+| `GET` | `/api/projects/{id}/environments` | — | List. |
+| `GET` | `/api/environments/{id}` | — | One. |
+| `DELETE` | `/api/environments/{id}` | — | Soft delete. Secrets keep their data, lose their `environment_id`. |
 
-### Creation
-Environments are managed at the **Project Level**. To create one:
-1. Navigate to your project.
-2. Go to the **Environments** tab.
-3. Click **"Add Environment"**.
-4. Define the name (e.g., `Preview`, `UAT`, `Demo`).
-
-### Deletion & Data Preservation
-When you delete an environment, Sentrix uses a **Safe-Delete** protocol. The environment record is removed, but any secrets associated with it are not immediately deleted—they are "orphaned" (environment ID set to NULL). This prevents accidental data loss.
-
-## Using Environments in CLI
-
-The CLI is environment-aware. Use the `--env` (or `-e`) flag to specify your context:
+### Create
 
 ```bash
-# Pull production secrets into your .env
-sentrix pull --env production
-
-# Run a command with staging secrets
-sentrix run --env staging npm run test:e2e
+curl -X POST http://127.0.0.1:8080/api/projects/$PROJECT/environments \
+  -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"production"}'
 ```
 
-The CLI will resolve the environment name (like "Staging") to its internal UUID automatically, so you don't have to memorize complex IDs.
+The server returns the new environment with a UUID:
 
-## Best Practices
-- **Use Global for non-sensitive defaults**: Things like `LOG_LEVEL` can often be Global.
-- **Strict Production Scoping**: Never store production secrets as Global to avoid accidental injection into dev environments.
-- **Unique Names**: Keep environment names clear and distinct across your organization.
+```json
+{ "id": "…", "name": "production", "project_id": "…", "created_at": "…" }
+```
 
-Next, learn how [Vault Isolation](/docs/vaults) provides a second layer of security.
+### List
+
+```bash
+curl http://127.0.0.1:8080/api/projects/$PROJECT/environments \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+### Soft delete
+
+```bash
+curl -X DELETE http://127.0.0.1:8080/api/environments/$ENV_ID \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+The environment row is removed. Any secret that had `environment_id = $ENV_ID` has that field set to `NULL`, becoming global. The secret data is **not** destroyed.
+
+## Using environments in the CLI
+
+The CLI takes environment **names** (case-insensitive) and resolves them to UUIDs for you:
+
+```bash
+# Set the same key in two environments
+sentrix set DATABASE_URL "postgres://prod..." --env production
+sentrix set DATABASE_URL "postgres://localhost/dev" --env development
+
+# List per environment
+sentrix list --env production
+
+# Pull a single environment to .env
+sentrix pull --env staging
+
+# Run a process with a specific environment's secrets injected
+sentrix run --env production -- node server.js
+```
+
+You can also call `sentrix list` with no `--env` to see every secret in the project, with each row's environment column populated (or empty for globals).
+
+## Using environments from the API
+
+Pass `?env_id=<uuid>` to filter, or include `environment_id` in the body when creating a secret:
+
+```bash
+# Create a secret in a specific environment
+curl -X POST http://127.0.0.1:8080/api/projects/$PROJECT/keys \
+  -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"DATABASE_URL","value":"...","environment_id":"'$ENV'"}'
+
+# Create a global secret (no environment)
+curl -X POST http://127.0.0.1:8080/api/projects/$PROJECT/keys \
+  -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"LOG_LEVEL","value":"info"}'
+```
+
+The unique constraint is `(project_id, environment_id, name)`. If you try to create a second `DATABASE_URL` in the same environment, you get `409 Conflict`.
+
+## Naming
+
+- Environment names are case-insensitive on lookup. `Production` and `production` resolve to the same row.
+- Names must be unique per project.
+- Allowed characters and length limits are not enforced strictly — keep them short and human-readable (`production`, `staging`, `eu-west-1-prod`).
+
+## A practical layout
+
+For most projects you want exactly three:
+
+```text
+project: payment-gateway
+├── environment: development
+│   └── DATABASE_URL = postgres://localhost/dev_db
+├── environment: staging
+│   └── DATABASE_URL = postgres://staging-db.internal/app
+└── environment: production
+    └── DATABASE_URL = postgres://prod-db.internal/app
+```
+
+Add a `LOG_LEVEL=debug` as a **global** secret on the project if you want it to apply everywhere; override per environment where needed.

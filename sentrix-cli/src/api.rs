@@ -10,6 +10,14 @@ pub struct Environment {
     pub name: String,
 }
 
+#[derive(Deserialize, Debug, Clone)]
+pub struct DecryptedKey {
+    pub id: Uuid,
+    pub name: String,
+    pub value: String,
+    pub environment_id: Option<Uuid>,
+}
+
 pub struct ApiClient {
     client: Client,
     base_url: String,
@@ -17,17 +25,25 @@ pub struct ApiClient {
 
 impl ApiClient {
     pub fn new() -> Self {
+        let base_url =
+            std::env::var("SENTRIX_API_URL").unwrap_or_else(|_| "http://127.0.0.1:8080/api".into());
         Self {
             client: Client::new(),
-            base_url: "http://127.0.0.1:8080/api".into(),
+            base_url,
         }
     }
 
-    pub async fn login(&self, username: &str, password: &str) -> Result<String, Box<dyn std::error::Error>> {
+    /// Login by email OR username. The server accepts either.
+    pub async fn login(
+        &self,
+        identifier: &str,
+        password: &str,
+    ) -> Result<String, Box<dyn std::error::Error>> {
         let url = format!("{}/auth/login", self.base_url);
-        let res = self.client
+        let res = self
+            .client
             .post(url)
-            .json(&serde_json::json!({ "username": username, "password": password }))
+            .json(&serde_json::json!({ "identifier": identifier, "password": password }))
             .send()
             .await?;
 
@@ -41,23 +57,22 @@ impl ApiClient {
 
         let body: serde_json::Value = res.json().await?;
         let token = body
-            .get("token")
+            .get("access_token")
             .and_then(|t| t.as_str())
             .ok_or("No token returned from server")?
             .to_string();
-
         Ok(token)
     }
 
-    pub async fn get_environments(&self, project_id: &str) -> Result<Vec<Environment>, Box<dyn std::error::Error>> {
+    pub async fn get_environments(
+        &self,
+        project_id: &str,
+    ) -> Result<Vec<Environment>, Box<dyn std::error::Error>> {
         let config = load_config();
         let token = config.token.ok_or("Not logged in. Use 'sentrix login'")?;
 
         let url = format!("{}/projects/{}/environments", self.base_url, project_id);
-        let resp = self.client.get(url)
-            .bearer_auth(token)
-            .send()
-            .await?;
+        let resp = self.client.get(url).bearer_auth(token).send().await?;
 
         if !resp.status().is_success() {
             return Err(format!("Failed to fetch environments: {}", resp.status()).into());
@@ -67,7 +82,11 @@ impl ApiClient {
         Ok(envs)
     }
 
-    pub async fn get_decrypted_keys(&self, project_id: &str, env_id: Option<Uuid>) -> Result<Vec<DecryptedKey>, Box<dyn std::error::Error>> {
+    pub async fn get_decrypted_keys(
+        &self,
+        project_id: &str,
+        env_id: Option<Uuid>,
+    ) -> Result<Vec<DecryptedKey>, Box<dyn std::error::Error>> {
         let config = load_config();
         let token = config.token.ok_or("Not logged in. Use 'sentrix login'")?;
 
@@ -76,10 +95,7 @@ impl ApiClient {
             url = format!("{}?env_id={}", url, id);
         }
 
-        let resp = self.client.get(url)
-            .bearer_auth(token)
-            .send()
-            .await?;
+        let resp = self.client.get(url).bearer_auth(token).send().await?;
 
         if !resp.status().is_success() {
             return Err(format!("Failed to fetch keys: {}", resp.status()).into());
@@ -94,10 +110,7 @@ impl ApiClient {
         let token = config.token.ok_or("Not logged in. Use 'sentrix login'")?;
 
         let url = format!("{}/keys/{}", self.base_url, key_id);
-        let res = self.client.delete(url)
-            .bearer_auth(token)
-            .send()
-            .await?;
+        let res = self.client.delete(url).bearer_auth(token).send().await?;
 
         if res.status().is_success() {
             Ok(())
@@ -106,7 +119,13 @@ impl ApiClient {
         }
     }
 
-    pub async fn store_key(&self, project_id: &str, name: &str, value: &str, env_id: Option<Uuid>) -> Result<(), Box<dyn std::error::Error>> {
+    pub async fn store_key(
+        &self,
+        project_id: &str,
+        name: &str,
+        value: &str,
+        env_id: Option<Uuid>,
+    ) -> Result<(), Box<dyn std::error::Error>> {
         let config = load_config();
         let token = config.token.ok_or("Not logged in. Use 'sentrix login'")?;
 
@@ -119,7 +138,9 @@ impl ApiClient {
             body["environment_id"] = serde_json::json!(id);
         }
 
-        let res = self.client.post(url)
+        let res = self
+            .client
+            .post(url)
             .bearer_auth(token)
             .json(&body)
             .send()
@@ -131,12 +152,4 @@ impl ApiClient {
             Err(format!("Failed to store key: {}", res.status()).into())
         }
     }
-}
-
-#[derive(Deserialize, Debug)]
-pub struct DecryptedKey {
-    pub id: Uuid,
-    pub name: String,
-    pub value: String,
-    pub environment_id: Option<Uuid>,
 }

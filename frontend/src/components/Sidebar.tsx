@@ -5,7 +5,6 @@ import { usePathname } from 'next/navigation';
 import {
     Shield,
     LayoutDashboard,
-    Lock,
     Cloud,
     Key,
     Activity,
@@ -21,7 +20,8 @@ const NAV_ITEMS = [
     { name: 'Overview', href: '/dashboard', icon: LayoutDashboard },
     { name: 'Environments', href: '/dashboard/environments', icon: Cloud },
     { name: 'API Keys', href: '/dashboard/api-keys', icon: Key },
-    { name: 'Audit Logs', href: '/dashboard/logs', icon: Activity },
+    { name: 'Sessions', href: '/dashboard/sessions', icon: Activity },
+    { name: 'Audit Log', href: '/dashboard/logs', icon: Activity },
     { name: 'Content Admin', href: '/dashboard/cms', icon: Edit },
 ];
 

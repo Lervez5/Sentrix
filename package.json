@@ -16,7 +16,7 @@
   "lint-staged": {
     "*.{js,jsx,ts,tsx,json,md,env,example,toml,yml,yaml}": "secretlint",
     "frontend/**/*.{ts,tsx}": "pnpm --dir frontend exec eslint",
-    "*.rs": "cargo fmt --check --"
+    "*.rs": "./scripts/lint-rs.sh"
   },
   "devDependencies": {
     "@commitlint/cli": "^19.6.1",

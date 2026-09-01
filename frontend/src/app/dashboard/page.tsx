@@ -4,10 +4,10 @@ import { Key, Shield, Folder, Plus, Activity, Loader2, X, Lock, Globe } from 'lu
 import Link from 'next/link';
 import { useState, useEffect } from 'react';
 import api from '@/lib/api';
-import type { Stats } from '@/types';
+import type { Stats, Project } from '@/types';
 
 export default function DashboardOverview() {
-    const [projects, setProjects] = useState([]);
+    const [projects, setProjects] = useState<Project[]>([]);
     const [loading, setLoading] = useState(true);
     const [stats, setStats] = useState<Stats | null>(null);
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -67,7 +67,7 @@ export default function DashboardOverview() {
                     </div>
                 ) : (
                     <div className="grid md:grid-cols-2 gap-6">
-                        {projects.map((project: any) => (
+                        {projects.map((project) => (
                             <Link href={`/dashboard/projects/${project.id}`} key={project.id} className="block group">
                                 <div className="p-6 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/50 hover:border-zinc-300 dark:hover:border-zinc-700 transition-all h-full flex flex-col">
                                     <div className="flex items-center justify-between mb-4">
@@ -118,14 +118,13 @@ export default function DashboardOverview() {
 
 function CreateProjectModal({ onClose, onSuccess }: { onClose: () => void, onSuccess: () => void }) {
     const [name, setName] = useState('');
-    const [description, setDescription] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setIsSubmitting(true);
         try {
-            await api.post('/api/projects', { name, description });
+            await api.post('/api/projects', { name });
             onSuccess();
         } catch (err) {
             console.error('Failed to create project:', err);

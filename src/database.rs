@@ -1,8 +1,8 @@
-use deadpool_redis::{Config as RedisConfig, Runtime, Pool as RedisPool};
-use sea_orm::{Database, DatabaseConnection, ConnectOptions};
+use crate::error::AppError;
+use deadpool_redis::{Config as RedisConfig, Pool as RedisPool, Runtime};
+use sea_orm::{ConnectOptions, Database, DatabaseConnection};
 use std::time::Duration;
 use tracing::info;
-use crate::error::AppError;
 
 pub async fn init_db(database_url: &str) -> Result<DatabaseConnection, sea_orm::DbErr> {
     let mut opt = ConnectOptions::new(database_url.to_owned());
@@ -22,7 +22,8 @@ pub async fn init_db(database_url: &str) -> Result<DatabaseConnection, sea_orm::
 
 pub fn init_redis(redis_url: &str) -> Result<RedisPool, AppError> {
     let cfg = RedisConfig::from_url(redis_url);
-    let pool = cfg.create_pool(Some(Runtime::Tokio1))
+    let pool = cfg
+        .create_pool(Some(Runtime::Tokio1))
         .map_err(|e| AppError::RedisPoolError(e.to_string()))?;
     info!("Successfully created Redis connection pool");
     Ok(pool)

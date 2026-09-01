@@ -1,16 +1,20 @@
-mod config;
 mod api;
+mod config;
 
-use clap::{Parser, Subcommand};
-use std::process::Command;
-use std::fs;
 use crate::api::ApiClient;
 use crate::config::{load_config, save_config};
-use inquire::{Text, Password};
+use clap::{Parser, Subcommand};
+use inquire::{Password, Text};
+use std::fs;
+use std::process::Command;
 
 #[derive(Parser)]
 #[command(name = "sentrix")]
-#[command(about = "Sentrix CLI - Decentralized Secret Management", long_about = None)]
+#[command(
+    about = "Sentrix CLI — encrypted secret management for your projects",
+    long_about = "sentrix talks to a Sentrix server (hosted or self-hosted) to store,\n\
+                  version, and inject secrets into your dev and CI workflows."
+)]
 struct Cli {
     #[command(subcommand)]
     command: Commands,
@@ -75,11 +79,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     match cli.command {
         Commands::Login => {
             println!("🔒 Starting Sentrix Authentication...");
-            let username = Text::new("Username:").prompt()?;
+            let identifier = Text::new("Email or username:").prompt()?;
             let password = Password::new("Password:").prompt()?;
 
             println!("📡 Authenticating with backend...");
-            let token = api.login(&username, &password).await?;
+            let token = api.login(&identifier, &password).await?;
 
             let mut config = load_config();
             config.token = Some(token);
@@ -90,21 +94,27 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         Commands::Init => {
             println!("🚀 Initializing Sentrix Project...");
             let project_id = Text::new("Project ID:").prompt()?;
-            
+
             let config_content = serde_json::json!({
                 "project_id": project_id
             });
-            
-            fs::write(".sentrix.json", serde_json::to_string_pretty(&config_content)?)?;
+
+            fs::write(
+                ".sentrix.json",
+                serde_json::to_string_pretty(&config_content)?,
+            )?;
             println!("✅ Project initialized. Config saved to .sentrix.json");
         }
         Commands::Pull { env } => {
             println!("📥 Pulling secrets from Sentrix...");
-            
+
             // Read project_id from .sentrix.json
-            let sentrix_config: serde_json::Value = serde_json::from_str(&fs::read_to_string(".sentrix.json")?)?;
-            let project_id = sentrix_config["project_id"].as_str().ok_or("Invalid .sentrix.json")?;
-            
+            let sentrix_config: serde_json::Value =
+                serde_json::from_str(&fs::read_to_string(".sentrix.json")?)?;
+            let project_id = sentrix_config["project_id"]
+                .as_str()
+                .ok_or("Invalid .sentrix.json")?;
+
             let env_id = if let Some(env_name) = env {
                 println!("🌍 Filtering by environment: {}...", env_name);
                 Some(resolve_env_id(&api, project_id, &env_name).await?)
@@ -113,19 +123,22 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             };
 
             let keys = api.get_decrypted_keys(project_id, env_id).await?;
-            
+
             let mut env_content = String::new();
             for key in keys {
                 env_content.push_str(&format!("{}={}\n", key.name, key.value));
             }
-            
+
             fs::write(".env", env_content)?;
             println!("✅ Secrets synced to .env");
         }
         Commands::List { env, reveal } => {
-            let sentrix_config: serde_json::Value = serde_json::from_str(&fs::read_to_string(".sentrix.json")?)?;
-            let project_id = sentrix_config["project_id"].as_str().ok_or("Invalid .sentrix.json")?;
-            
+            let sentrix_config: serde_json::Value =
+                serde_json::from_str(&fs::read_to_string(".sentrix.json")?)?;
+            let project_id = sentrix_config["project_id"]
+                .as_str()
+                .ok_or("Invalid .sentrix.json")?;
+
             let env_id = if let Some(env_name) = env {
                 println!("🌍 Filtering by environment: {}...", env_name);
                 Some(resolve_env_id(&api, project_id, &env_name).await?)
@@ -134,20 +147,27 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             };
 
             let keys = api.get_decrypted_keys(project_id, env_id).await?;
-            
+
             println!("\n{:<30} {:<30}", "SECRET KEY", "VALUE");
             println!("{:-<60}", "");
-            
+
             for key in keys {
-                let display_value = if reveal { key.value } else { "••••••••••••••••".to_string() };
+                let display_value = if reveal {
+                    key.value
+                } else {
+                    "••••••••••••••••".to_string()
+                };
                 println!("{:<30} {:<30}", key.name, display_value);
             }
             println!("");
         }
         Commands::Set { name, value, env } => {
-            let sentrix_config: serde_json::Value = serde_json::from_str(&fs::read_to_string(".sentrix.json")?)?;
-            let project_id = sentrix_config["project_id"].as_str().ok_or("Invalid .sentrix.json")?;
-            
+            let sentrix_config: serde_json::Value =
+                serde_json::from_str(&fs::read_to_string(".sentrix.json")?)?;
+            let project_id = sentrix_config["project_id"]
+                .as_str()
+                .ok_or("Invalid .sentrix.json")?;
+
             let env_id = if let Some(env_name) = env {
                 println!("🌍 Scoping to environment: {}...", env_name);
                 Some(resolve_env_id(&api, project_id, &env_name).await?)
@@ -159,9 +179,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             println!("✅ Secret '{}' successfully stored and encrypted.", name);
         }
         Commands::Remove { name, env } => {
-            let sentrix_config: serde_json::Value = serde_json::from_str(&fs::read_to_string(".sentrix.json")?)?;
-            let project_id = sentrix_config["project_id"].as_str().ok_or("Invalid .sentrix.json")?;
-            
+            let sentrix_config: serde_json::Value =
+                serde_json::from_str(&fs::read_to_string(".sentrix.json")?)?;
+            let project_id = sentrix_config["project_id"]
+                .as_str()
+                .ok_or("Invalid .sentrix.json")?;
+
             let env_id = if let Some(env_name) = env {
                 Some(resolve_env_id(&api, project_id, &env_name).await?)
             } else {
@@ -169,7 +192,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             };
 
             let keys = api.get_decrypted_keys(project_id, env_id).await?;
-            let key = keys.iter().find(|k| k.name == name)
+            let key = keys
+                .iter()
+                .find(|k| k.name == name)
                 .ok_or_else(|| format!("Secret '{}' not found", name))?;
 
             api.delete_key(key.id).await?;
@@ -180,11 +205,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 println!("❌ No command provided to run.");
                 return Ok(());
             }
-            
+
             println!("⚡ Fetching secrets for injection...");
-            let sentrix_config: serde_json::Value = serde_json::from_str(&fs::read_to_string(".sentrix.json")?)?;
-            let project_id = sentrix_config["project_id"].as_str().ok_or("Invalid .sentrix.json")?;
-            
+            let sentrix_config: serde_json::Value =
+                serde_json::from_str(&fs::read_to_string(".sentrix.json")?)?;
+            let project_id = sentrix_config["project_id"]
+                .as_str()
+                .ok_or("Invalid .sentrix.json")?;
+
             let env_id = if let Some(env_name) = env {
                 println!("🌍 Filtering by environment: {}...", env_name);
                 Some(resolve_env_id(&api, project_id, &env_name).await?)
@@ -193,18 +221,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             };
 
             let keys = api.get_decrypted_keys(project_id, env_id).await?;
-            
+
             println!("🚀 Starting process: {}...", args.join(" "));
-            
+
             let mut cmd = Command::new(&args[0]);
             if args.len() > 1 {
                 cmd.args(&args[1..]);
             }
-            
+
             for key in keys {
                 cmd.env(key.name, key.value);
             }
-            
+
             let mut child = cmd.spawn()?;
             child.wait()?;
         }
@@ -225,9 +253,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-async fn resolve_env_id(api: &ApiClient, project_id: &str, env_name: &str) -> Result<uuid::Uuid, Box<dyn std::error::Error>> {
+async fn resolve_env_id(
+    api: &ApiClient,
+    project_id: &str,
+    env_name: &str,
+) -> Result<uuid::Uuid, Box<dyn std::error::Error>> {
     let envs = api.get_environments(project_id).await?;
-    let env = envs.iter().find(|e| e.name.to_lowercase() == env_name.to_lowercase())
+    let env = envs
+        .iter()
+        .find(|e| e.name.to_lowercase() == env_name.to_lowercase())
         .ok_or_else(|| format!("Environment '{}' not found in this project", env_name))?;
     Ok(env.id)
 }

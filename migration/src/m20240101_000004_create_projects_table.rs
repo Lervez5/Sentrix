@@ -15,18 +15,26 @@ impl MigrationTrait for Migration {
                     .col(ColumnDef::new(Projects::UserId).uuid().not_null())
                     .col(ColumnDef::new(Projects::Name).string().not_null())
                     .col(ColumnDef::new(Projects::Description).text().null())
-                    .col(ColumnDef::new(Projects::CreatedAt).timestamp_with_time_zone().not_null())
-                    .col(ColumnDef::new(Projects::UpdatedAt).timestamp_with_time_zone().not_null())
+                    .col(
+                        ColumnDef::new(Projects::CreatedAt)
+                            .timestamp_with_time_zone()
+                            .not_null(),
+                    )
+                    .col(
+                        ColumnDef::new(Projects::UpdatedAt)
+                            .timestamp_with_time_zone()
+                            .not_null(),
+                    )
                     .to_owned(),
             )
             .await?;
-        
+
         manager
             .alter_table(
                 Table::alter()
                     .table(Key::Table)
                     .add_column(ColumnDef::new(Key::ProjectId).uuid().null())
-                    .to_owned()
+                    .to_owned(),
             )
             .await
     }
@@ -37,10 +45,10 @@ impl MigrationTrait for Migration {
                 Table::alter()
                     .table(Key::Table)
                     .drop_column(Key::ProjectId)
-                    .to_owned()
+                    .to_owned(),
             )
             .await?;
-            
+
         manager
             .drop_table(Table::drop().table(Projects::Table).to_owned())
             .await
@@ -62,5 +70,5 @@ enum Projects {
 enum Key {
     #[iden = "keys"]
     Table,
-    ProjectId
+    ProjectId,
 }

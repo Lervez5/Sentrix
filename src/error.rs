@@ -21,13 +21,13 @@ pub enum AppError {
 
     #[error("Database Error")]
     DatabaseError(#[from] sea_orm::DbErr),
-    
+
     #[error("Redis Pool Error")]
     RedisPoolError(String),
 
     #[error("Redis Error")]
     RedisError(#[from] redis::RedisError),
-    
+
     #[error("Encryption Error")]
     EncryptionError(String),
 }

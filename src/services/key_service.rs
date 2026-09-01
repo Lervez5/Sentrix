@@ -1,10 +1,12 @@
-use sea_orm::{DatabaseConnection, EntityTrait, QueryFilter, ColumnTrait, ActiveModelTrait, Set};
-use uuid::Uuid;
-use chrono::Utc;
-use crate::models::key::{Entity as Key, Model as KeyModel, ActiveModel as KeyActiveModel, Column as KeyColumn};
-use crate::crypto::encryption::{encrypt, decrypt};
+use crate::crypto::encryption::{decrypt, encrypt};
 use crate::error::AppError;
+use crate::models::key::{
+    ActiveModel as KeyActiveModel, Column as KeyColumn, Entity as Key, Model as KeyModel,
+};
+use chrono::Utc;
+use sea_orm::{ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, Set};
 use tracing::info;
+use uuid::Uuid;
 
 pub struct KeyService;
 
@@ -12,7 +14,9 @@ impl KeyService {
     fn get_key_bytes(master_key: &str) -> Result<[u8; 32], AppError> {
         let bytes = master_key.as_bytes();
         if bytes.len() < 32 {
-            return Err(AppError::EncryptionError("Master key must be at least 32 characters".into()));
+            return Err(AppError::EncryptionError(
+                "Master key must be at least 32 characters".into(),
+            ));
         }
         let mut key_bytes = [0u8; 32];
         key_bytes.copy_from_slice(&bytes[..32]);
@@ -77,14 +81,17 @@ impl KeyService {
             .ok_or_else(|| AppError::NotFound("Key not found".into()))?;
 
         if key.user_id != user_id {
-            return Err(AppError::Forbidden("You do not have access to this key".into()));
+            return Err(AppError::Forbidden(
+                "You do not have access to this key".into(),
+            ));
         }
 
         let key_bytes = Self::get_key_bytes(master_key)?;
         let decrypted_bytes = decrypt(&key.encrypted_value, &key.nonce, &key_bytes)?;
-        
-        String::from_utf8(decrypted_bytes)
-            .map_err(|_| AppError::EncryptionError("Failed to decode decrypted data as UTF-8".into()))
+
+        String::from_utf8(decrypted_bytes).map_err(|_| {
+            AppError::EncryptionError("Failed to decode decrypted data as UTF-8".into())
+        })
     }
 
     pub async fn get_decrypted_keys(
@@ -96,13 +103,13 @@ impl KeyService {
     ) -> Result<Vec<DecryptedKey>, AppError> {
         let keys = Self::get_keys(db, user_id, project_id, environment_id).await?;
         let key_bytes = Self::get_key_bytes(master_key)?;
-        
+
         let mut decrypted_keys = Vec::new();
         for key in keys {
             let decrypted_bytes = decrypt(&key.encrypted_value, &key.nonce, &key_bytes)?;
             let value = String::from_utf8(decrypted_bytes)
                 .map_err(|_| AppError::EncryptionError("Failed to decode decrypted data".into()))?;
-            
+
             decrypted_keys.push(DecryptedKey {
                 id: key.id,
                 name: key.name,
@@ -123,7 +130,7 @@ impl KeyService {
             .filter(KeyColumn::UserId.eq(user_id))
             .exec(db)
             .await?;
-        
+
         if result.rows_affected == 0 {
             return Err(AppError::NotFound("Key not found or unauthorized".into()));
         }
@@ -166,7 +173,7 @@ impl KeyService {
 
         active_model.updated_at = Set(Utc::now().into());
         let result = active_model.update(db).await?;
-        
+
         info!("Updated key {} for user {}", key_id, user_id);
         Ok(result)
     }

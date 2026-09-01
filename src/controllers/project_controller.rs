@@ -1,10 +1,10 @@
-use actix_web::{web, HttpResponse, HttpRequest, HttpMessage};
+use crate::auth::jwt::Claims;
+use crate::error::AppError;
+use crate::services::project_service::ProjectService;
+use crate::state::AppState;
+use actix_web::{web, HttpMessage, HttpRequest, HttpResponse};
 use serde::Deserialize;
 use uuid::Uuid;
-use crate::state::AppState;
-use crate::services::project_service::ProjectService;
-use crate::error::AppError;
-use crate::auth::jwt::Claims;
 
 #[derive(Deserialize)]
 pub struct CreateProjectRequest {
@@ -17,7 +17,9 @@ pub async fn create_project(
     state: web::Data<AppState>,
     body: web::Json<CreateProjectRequest>,
 ) -> Result<HttpResponse, AppError> {
-    let claims = req.extensions().get::<Claims>()
+    let claims = req
+        .extensions()
+        .get::<Claims>()
         .cloned()
         .ok_or_else(|| AppError::Unauthorized("Missing auth context".into()))?;
 
@@ -26,7 +28,8 @@ pub async fn create_project(
         claims.sub,
         body.name.clone(),
         body.description.clone(),
-    ).await?;
+    )
+    .await?;
 
     Ok(HttpResponse::Created().json(project))
 }
@@ -35,7 +38,9 @@ pub async fn get_projects(
     req: HttpRequest,
     state: web::Data<AppState>,
 ) -> Result<HttpResponse, AppError> {
-    let claims = req.extensions().get::<Claims>()
+    let claims = req
+        .extensions()
+        .get::<Claims>()
         .cloned()
         .ok_or_else(|| AppError::Unauthorized("Missing auth context".into()))?;
 
@@ -48,7 +53,9 @@ pub async fn get_project(
     state: web::Data<AppState>,
     path: web::Path<Uuid>,
 ) -> Result<HttpResponse, AppError> {
-    let claims = req.extensions().get::<Claims>()
+    let claims = req
+        .extensions()
+        .get::<Claims>()
         .cloned()
         .ok_or_else(|| AppError::Unauthorized("Missing auth context".into()))?;
 
@@ -61,7 +68,9 @@ pub async fn delete_project(
     state: web::Data<AppState>,
     path: web::Path<Uuid>,
 ) -> Result<HttpResponse, AppError> {
-    let claims = req.extensions().get::<Claims>()
+    let claims = req
+        .extensions()
+        .get::<Claims>()
         .cloned()
         .ok_or_else(|| AppError::Unauthorized("Missing auth context".into()))?;
 

@@ -31,12 +31,7 @@ impl MigrationTrait for Migration {
                 Table::create()
                     .table(Key::Table)
                     .if_not_exists()
-                    .col(
-                        ColumnDef::new(Key::Id)
-                            .uuid()
-                            .not_null()
-                            .primary_key(),
-                    )
+                    .col(ColumnDef::new(Key::Id).uuid().not_null().primary_key())
                     .col(ColumnDef::new(Key::UserId).uuid().not_null())
                     .col(ColumnDef::new(Key::Name).string().not_null())
                     .col(ColumnDef::new(Key::EncryptedValue).text().not_null())

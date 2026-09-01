@@ -17,8 +17,17 @@ impl MigrationTrait for Migration {
                             .not_null()
                             .primary_key(),
                     )
-                    .col(ColumnDef::new(ContentBlocks::Slug).string().not_null().unique_key())
-                    .col(ColumnDef::new(ContentBlocks::ContentType).string().not_null())
+                    .col(
+                        ColumnDef::new(ContentBlocks::Slug)
+                            .string()
+                            .not_null()
+                            .unique_key(),
+                    )
+                    .col(
+                        ColumnDef::new(ContentBlocks::ContentType)
+                            .string()
+                            .not_null(),
+                    )
                     .col(ColumnDef::new(ContentBlocks::Title).string().not_null())
                     .col(ColumnDef::new(ContentBlocks::Content).text().not_null())
                     .col(

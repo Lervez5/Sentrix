@@ -18,7 +18,7 @@ echo "✅ Backend built. Binary at target/release/Sentrix"
 # 2. CLI Building
 echo "🛠️ Building Sentrix CLI (Rust)..."
 cargo build --release -p sentrix-cli
-echo "✅ CLI built. Binary at target/release/sentrix"
+echo "✅ CLI built. Binary at target/release/sentrix-cli"
 
 # 3. Frontend Building
 echo "🍱 Building Sentrix Frontend (Next.js)..."
@@ -32,8 +32,8 @@ echo "✅ Frontend built. Ready for 'pnpm start'."
 echo ""
 echo "💎 SENTRIX SUCCESS MODE IS READY!"
 echo "-----------------------------------"
-echo "Backend: ./target/release/Sentrix"
-echo "CLI:     ./target/release/sentrix"
+echo "Backend:  ./target/release/Sentrix"
+echo "CLI:      ./target/release/sentrix-cli"
 echo "Frontend: cd frontend && pnpm start"
 echo "-----------------------------------"
-echo "To test the CLI locally: sudo cp target/release/sentrix /usr/local/bin/"
+echo "To install the CLI: sudo cp target/release/sentrix-cli /usr/local/bin/sentrix"

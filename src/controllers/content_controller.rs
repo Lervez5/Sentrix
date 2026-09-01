@@ -1,13 +1,12 @@
-use actix_web::{web, HttpResponse, HttpRequest};
-use serde::Deserialize;
-use crate::state::AppState;
 use crate::error::AppError;
-use crate::auth::jwt::Claims;
-use actix_web::HttpMessage;
-use sea_orm::{entity::prelude::*, ActiveValue, QueryOrder};
+use crate::middleware::role::AuthUser;
 use crate::models::content_block;
-use uuid::Uuid;
+use crate::state::AppState;
+use actix_web::{web, HttpResponse};
 use chrono::Utc;
+use sea_orm::{entity::prelude::*, ActiveValue, QueryOrder};
+use serde::Deserialize;
+use uuid::Uuid;
 
 #[derive(Deserialize)]
 pub struct CreateContentReq {
@@ -28,7 +27,7 @@ pub async fn list_content(
     path: web::Path<String>, // content_type
 ) -> Result<HttpResponse, AppError> {
     let content_type = path.into_inner();
-    
+
     // Start with DB blocks
     let mut blocks = content_block::Entity::find()
         .filter(content_block::Column::ContentType.eq(content_type.clone()))
@@ -61,7 +60,7 @@ pub async fn list_content(
             }
         }
     }
-    
+
     Ok(HttpResponse::Ok().json(blocks))
 }
 
@@ -94,7 +93,7 @@ pub async fn get_content(
         .one(&state.db)
         .await
         .map_err(AppError::from)?;
-    
+
     match block {
         Some(b) => Ok(HttpResponse::Ok().json(b)),
         None => Err(AppError::NotFound("Content not found".into())),
@@ -102,14 +101,13 @@ pub async fn get_content(
 }
 
 pub async fn create_content(
-    req: HttpRequest,
+    auth: AuthUser,
     state: web::Data<AppState>,
     body: web::Json<CreateContentReq>,
 ) -> Result<HttpResponse, AppError> {
-    // Basic auth check
-    let _claims = req.extensions().get::<Claims>()
-        .cloned()
-        .ok_or_else(|| AppError::Unauthorized("Missing auth context".into()))?;
+    if !auth.is_admin() {
+        return Err(AppError::Forbidden("Admin role required".into()));
+    }
 
     let now = Utc::now().into();
     let new_block = content_block::ActiveModel {
@@ -126,19 +124,19 @@ pub async fn create_content(
         .exec_with_returning(&state.db)
         .await
         .map_err(AppError::from)?;
-    
+
     Ok(HttpResponse::Created().json(inserted))
 }
 
 pub async fn update_content(
-    req: HttpRequest,
+    auth: AuthUser,
     state: web::Data<AppState>,
     path: web::Path<Uuid>,
     body: web::Json<UpdateContentReq>,
 ) -> Result<HttpResponse, AppError> {
-    let _claims = req.extensions().get::<Claims>()
-        .cloned()
-        .ok_or_else(|| AppError::Unauthorized("Missing auth context".into()))?;
+    if !auth.is_admin() {
+        return Err(AppError::Forbidden("Admin role required".into()));
+    }
 
     let id = path.into_inner();
     let mut block: content_block::ActiveModel = content_block::Entity::find_by_id(id)
@@ -152,21 +150,19 @@ pub async fn update_content(
     block.content = ActiveValue::Set(body.content.clone());
     block.updated_at = ActiveValue::Set(Utc::now().into());
 
-    let updated = block.update(&state.db)
-        .await
-        .map_err(AppError::from)?;
+    let updated = block.update(&state.db).await.map_err(AppError::from)?;
 
     Ok(HttpResponse::Ok().json(updated))
 }
 
 pub async fn delete_content(
-    req: HttpRequest,
+    auth: AuthUser,
     state: web::Data<AppState>,
     path: web::Path<Uuid>,
 ) -> Result<HttpResponse, AppError> {
-    let _claims = req.extensions().get::<Claims>()
-        .cloned()
-        .ok_or_else(|| AppError::Unauthorized("Missing auth context".into()))?;
+    if !auth.is_admin() {
+        return Err(AppError::Forbidden("Admin role required".into()));
+    }
 
     let id = path.into_inner();
     content_block::Entity::delete_by_id(id)

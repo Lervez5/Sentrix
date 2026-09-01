@@ -1,49 +1,33 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import * as z from 'zod';
-import { Shield, Loader2, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { Shield, Loader2, ArrowRight } from 'lucide-react';
 import api from '@/lib/api';
-import { setToken } from '@/lib/auth';
-
-const loginSchema = z.z.object({
-    email: z.string().email('Invalid email address'),
-    password: z.string().min(1, 'Password is required'),
-});
-
-type LoginValues = z.infer<typeof loginSchema>;
+import { setAccessToken, AuthSuccess } from '@/lib/auth';
 
 export default function LoginPage() {
     const router = useRouter();
-    const searchParams = useSearchParams();
     const [error, setError] = useState<string | null>(null);
     const [isLoading, setIsLoading] = useState(false);
-    const [registered, setRegistered] = useState(false);
+    const [identifier, setIdentifier] = useState('');
+    const [password, setPassword] = useState('');
 
-    useEffect(() => {
-        if (searchParams.get('registered')) {
-            setRegistered(true);
-        }
-    }, [searchParams]);
-
-    const { register, handleSubmit, formState: { errors } } = useForm<LoginValues>({
-        resolver: zodResolver(loginSchema),
-    });
-
-    const onSubmit = async (data: LoginValues) => {
+    const onSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
         setIsLoading(true);
         setError(null);
         try {
-            const response = await api.post('/api/auth/login', data);
-            setToken(response.data.token);
+            const response = await api.post<AuthSuccess>('/api/auth/login', {
+                identifier,
+                password,
+            });
+            setAccessToken(response.data.access_token, response.data.expires_in);
             router.push('/dashboard');
         } catch (err: unknown) {
-            const error = err as { response?: { data?: { error?: string } } };
-            setError(error.response?.data?.error || 'Login failed. Please check your credentials.');
+            const e = err as { response?: { data?: { error?: string } } };
+            setError(e.response?.data?.error || 'Login failed. Please check your credentials.');
         } finally {
             setIsLoading(false);
         }
@@ -60,14 +44,7 @@ export default function LoginPage() {
                 <h1 className="text-2xl font-bold mb-2 tracking-tight">Welcome back</h1>
                 <p className="text-zinc-500 dark:text-zinc-400 mb-8 text-sm">Secure your digital realm.</p>
 
-                {registered && (
-                    <div className="mb-6 p-3 rounded-lg bg-green-500/10 border border-green-500/20 text-green-600 dark:text-green-500 text-sm flex items-center gap-2">
-                        <CheckCircle2 className="w-4 h-4" />
-                        Account created! Please log in.
-                    </div>
-                )}
-
-                <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+                <form onSubmit={onSubmit} className="space-y-6">
                     {error && (
                         <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-red-500 text-sm">
                             {error}
@@ -75,28 +52,33 @@ export default function LoginPage() {
                     )}
 
                     <div>
-                        <label className="block text-sm font-medium mb-2" htmlFor="email">Email address</label>
+                        <label className="block text-sm font-medium mb-2" htmlFor="identifier">Email or username</label>
                         <input
-                            {...register('email')}
-                            type="email"
+                            id="identifier"
+                            value={identifier}
+                            onChange={(e) => setIdentifier(e.target.value)}
+                            required
+                            autoComplete="username"
                             className="w-full px-4 py-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 focus:ring-2 focus:ring-zinc-900 dark:focus:ring-zinc-100 outline-none transition-all placeholder:text-zinc-400"
-                            placeholder="name@company.com"
+                            placeholder="name@company.com or username"
                         />
-                        {errors.email && <p className="text-xs text-red-500 mt-1">{errors.email.message}</p>}
                     </div>
 
                     <div>
                         <div className="flex justify-between items-center mb-2">
                             <label className="text-sm font-medium" htmlFor="password">Password</label>
-                            <Link href="#" className="text-xs text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors">Forgot?</Link>
+                            <Link href="/forgot-password" className="text-xs text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors">Forgot?</Link>
                         </div>
                         <input
-                            {...register('password')}
+                            id="password"
                             type="password"
+                            value={password}
+                            onChange={(e) => setPassword(e.target.value)}
+                            required
+                            autoComplete="current-password"
                             className="w-full px-4 py-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 focus:ring-2 focus:ring-zinc-900 dark:focus:ring-zinc-100 outline-none transition-all placeholder:text-zinc-400"
                             placeholder="••••••••"
                         />
-                        {errors.password && <p className="text-xs text-red-500 mt-1">{errors.password.message}</p>}
                     </div>
 
                     <button

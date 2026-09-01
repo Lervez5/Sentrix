@@ -1,9 +1,12 @@
-use sea_orm::{DatabaseConnection, EntityTrait, QueryFilter, ColumnTrait, ActiveModelTrait, Set};
-use uuid::Uuid;
-use chrono::Utc;
-use crate::models::project::{Entity as Project, Model as ProjectModel, ActiveModel as ProjectActiveModel, Column as ProjectColumn};
 use crate::error::AppError;
+use crate::models::project::{
+    ActiveModel as ProjectActiveModel, Column as ProjectColumn, Entity as Project,
+    Model as ProjectModel,
+};
+use chrono::Utc;
+use sea_orm::{ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, Set};
 use tracing::info;
+use uuid::Uuid;
 
 pub struct ProjectService;
 
@@ -52,7 +55,7 @@ impl ProjectService {
 
         Ok(project)
     }
-    
+
     pub async fn delete_project(
         db: &DatabaseConnection,
         project_id: Uuid,
@@ -62,7 +65,7 @@ impl ProjectService {
             .filter(ProjectColumn::UserId.eq(user_id))
             .exec(db)
             .await?;
-        
+
         if result.rows_affected == 0 {
             return Err(AppError::NotFound("Project not found".into()));
         }

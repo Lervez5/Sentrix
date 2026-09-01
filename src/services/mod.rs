@@ -1,5 +1,12 @@
-pub mod user_service;
-pub mod key_service;
-pub mod project_service;
+pub mod audit_service;
+pub mod bootstrap;
+pub mod email_verification_service;
 pub mod environment_service;
+pub mod key_service;
+pub mod mailer;
+pub mod password_reset_service;
+pub mod project_service;
+pub mod refresh_token_service;
 pub mod stats_service;
+pub mod token;
+pub mod user_service;

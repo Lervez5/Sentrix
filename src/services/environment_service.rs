@@ -1,16 +1,13 @@
-use sea_orm::{
-    DatabaseConnection, EntityTrait, QueryFilter, ColumnTrait,
-    ActiveModelTrait, Set,
-};
-use uuid::Uuid;
-use chrono::Utc;
-use crate::models::environment::{
-    Entity as Environment, Model as EnvironmentModel,
-    ActiveModel as EnvironmentActiveModel, Column as EnvironmentColumn,
-};
-use crate::models::project::{Entity as Project, Column as ProjectColumn};
 use crate::error::AppError;
+use crate::models::environment::{
+    ActiveModel as EnvironmentActiveModel, Column as EnvironmentColumn, Entity as Environment,
+    Model as EnvironmentModel,
+};
+use crate::models::project::{Column as ProjectColumn, Entity as Project};
+use chrono::Utc;
+use sea_orm::{ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, Set};
 use tracing::info;
+use uuid::Uuid;
 
 pub struct EnvironmentService;
 

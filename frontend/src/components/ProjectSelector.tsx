@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Folder } from 'lucide-react';
+import Link from 'next/link';
 import api from '@/lib/api';
 import type { Project } from '@/types';
 
@@ -40,9 +41,9 @@ export default function ProjectSelector({ value, onChange }: ProjectSelectorProp
         return (
             <div className="text-sm text-zinc-500">
                 No projects yet. Create one from the{' '}
-                <a href="/dashboard" className="underline font-medium">
+                <Link href="/dashboard" className="underline font-medium">
                     Dashboard
-                </a>{' '}
+                </Link>{' '}
                 to manage secrets.
             </div>
         );

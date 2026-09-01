@@ -12,7 +12,12 @@ impl MigrationTrait for Migration {
                 Table::create()
                     .table(Environment::Table)
                     .if_not_exists()
-                    .col(ColumnDef::new(Environment::Id).uuid().not_null().primary_key())
+                    .col(
+                        ColumnDef::new(Environment::Id)
+                            .uuid()
+                            .not_null()
+                            .primary_key(),
+                    )
                     .col(ColumnDef::new(Environment::ProjectId).uuid().not_null())
                     .col(ColumnDef::new(Environment::Name).string().not_null())
                     .col(ColumnDef::new(Environment::Description).text().null())

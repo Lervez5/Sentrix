@@ -1,0 +1,9 @@
+#!/usr/bin/env sh
+set -e
+
+npx --no-install lint-staged
+
+( cd frontend && npx --no-install tsc --noEmit )
+
+cargo fmt --check
+

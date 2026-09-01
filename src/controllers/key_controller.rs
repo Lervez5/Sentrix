@@ -1,10 +1,10 @@
-use actix_web::{web, HttpResponse, HttpRequest};
-use serde::Deserialize;
-use crate::state::AppState;
-use crate::services::key_service::KeyService;
-use crate::error::AppError;
 use crate::auth::jwt::Claims;
+use crate::error::AppError;
+use crate::services::key_service::KeyService;
+use crate::state::AppState;
 use actix_web::HttpMessage;
+use actix_web::{web, HttpRequest, HttpResponse};
+use serde::Deserialize;
 use uuid::Uuid;
 
 #[derive(Deserialize)]
@@ -25,7 +25,9 @@ pub async fn store_key(
     path: web::Path<Uuid>,
     body: web::Json<StoreKeyRequest>,
 ) -> Result<HttpResponse, AppError> {
-    let claims = req.extensions().get::<Claims>()
+    let claims = req
+        .extensions()
+        .get::<Claims>()
         .cloned()
         .ok_or_else(|| AppError::Unauthorized("Missing auth context".into()))?;
 
@@ -38,7 +40,8 @@ pub async fn store_key(
         body.value.clone(),
         &state.config.master_key,
         body.environment_id,
-    ).await?;
+    )
+    .await?;
 
     Ok(HttpResponse::Created().json(key))
 }
@@ -49,7 +52,9 @@ pub async fn get_keys(
     path: web::Path<Uuid>,
     query: web::Query<KeyQueryParams>,
 ) -> Result<HttpResponse, AppError> {
-    let claims = req.extensions().get::<Claims>()
+    let claims = req
+        .extensions()
+        .get::<Claims>()
         .cloned()
         .ok_or_else(|| AppError::Unauthorized("Missing auth context".into()))?;
 
@@ -63,17 +68,16 @@ pub async fn decrypt_key(
     state: web::Data<AppState>,
     path: web::Path<Uuid>,
 ) -> Result<HttpResponse, AppError> {
-    let claims = req.extensions().get::<Claims>()
+    let claims = req
+        .extensions()
+        .get::<Claims>()
         .cloned()
         .ok_or_else(|| AppError::Unauthorized("Missing auth context".into()))?;
 
     let key_id = path.into_inner();
-    let decrypted_value = KeyService::get_decrypted_key(
-        &state.db,
-        key_id,
-        claims.sub,
-        &state.config.master_key,
-    ).await?;
+    let decrypted_value =
+        KeyService::get_decrypted_key(&state.db, key_id, claims.sub, &state.config.master_key)
+            .await?;
 
     Ok(HttpResponse::Ok().json(serde_json::json!({ "decrypted_value": decrypted_value })))
 }
@@ -84,7 +88,9 @@ pub async fn get_decrypted_keys(
     path: web::Path<Uuid>,
     query: web::Query<KeyQueryParams>,
 ) -> Result<HttpResponse, AppError> {
-    let claims = req.extensions().get::<Claims>()
+    let claims = req
+        .extensions()
+        .get::<Claims>()
         .cloned()
         .ok_or_else(|| AppError::Unauthorized("Missing auth context".into()))?;
 
@@ -95,7 +101,8 @@ pub async fn get_decrypted_keys(
         project_id,
         &state.config.master_key,
         query.env_id,
-    ).await?;
+    )
+    .await?;
 
     Ok(HttpResponse::Ok().json(keys))
 }
@@ -105,7 +112,9 @@ pub async fn delete_key(
     state: web::Data<AppState>,
     path: web::Path<Uuid>,
 ) -> Result<HttpResponse, AppError> {
-    let claims = req.extensions().get::<Claims>()
+    let claims = req
+        .extensions()
+        .get::<Claims>()
         .cloned()
         .ok_or_else(|| AppError::Unauthorized("Missing auth context".into()))?;
 
@@ -128,7 +137,9 @@ pub async fn update_key(
     path: web::Path<Uuid>,
     body: web::Json<UpdateKeyRequest>,
 ) -> Result<HttpResponse, AppError> {
-    let claims = req.extensions().get::<Claims>()
+    let claims = req
+        .extensions()
+        .get::<Claims>()
         .cloned()
         .ok_or_else(|| AppError::Unauthorized("Missing auth context".into()))?;
 
@@ -141,7 +152,8 @@ pub async fn update_key(
         body.value.clone(),
         body.environment_id,
         &state.config.master_key,
-    ).await?;
+    )
+    .await?;
 
     Ok(HttpResponse::Ok().json(key))
 }

@@ -68,7 +68,7 @@ export default function AdminCMS() {
         }
     };
 
-    const loadEntry = (entry: any) => {
+    const loadEntry = (entry: ContentBlock) => {
         setCurrentSlug(entry.slug);
         setTitle(entry.title);
         setContentType(entry.content_type || 'doc');
@@ -110,7 +110,7 @@ export default function AdminCMS() {
                                 <div className="p-8 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-zinc-400" /></div>
                             ) : contents.length === 0 ? (
                                 <div className="p-8 text-center text-xs text-zinc-500">No content found in database</div>
-                            ) : contents.map((item: any) => (
+                            ) : contents.map((item: ContentBlock) => (
                                 <div 
                                     key={item.id} 
                                     onClick={() => loadEntry(item)} 

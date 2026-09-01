@@ -14,16 +14,24 @@ export default function LandingNavbar() {
                         </div>
                         <span className="font-bold text-xl tracking-tighter">Sentrix</span>
                     </Link>
-                    <nav className="hidden lg:flex items-center gap-8 text-sm font-bold text-zinc-500">
+                    <nav className="hidden md:flex items-center gap-8 text-sm font-bold text-zinc-500">
                         <Link href="/docs" className="hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors">Docs</Link>
-                        <Link href="/showcase" className="hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors">Showcase</Link>
-                        <Link href="/pricing" className="hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors">Pricing</Link>
-                        <Link href="/enterprise" className="hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors">Enterprise</Link>
+                        <Link href="/docs/cli" className="hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors">CLI</Link>
+                        <Link href="/docs/api-reference" className="hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors">API</Link>
+                        <Link href="/docs/architecture" className="hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors">Security</Link>
                     </nav>
                 </div>
                 <div className="flex items-center gap-4">
-                    <Link href="/login" className="text-sm font-bold text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors hidden sm:block">Log in</Link>
-                    <Link href="/register" className="bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 px-6 py-2.5 rounded-full text-sm font-black hover:scale-105 transition-all active:scale-95 shadow-lg shadow-zinc-500/10 uppercase tracking-widest text-center">
+                    <Link
+                        href="/login"
+                        className="text-sm font-bold text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors hidden sm:block"
+                    >
+                        Log in
+                    </Link>
+                    <Link
+                        href="/register"
+                        className="bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 px-6 py-2.5 rounded-full text-sm font-black hover:scale-105 transition-all active:scale-95 shadow-lg shadow-zinc-500/10 uppercase tracking-widest text-center"
+                    >
                         Get Started
                     </Link>
                 </div>

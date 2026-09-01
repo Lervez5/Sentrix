@@ -4,6 +4,7 @@
 migration/target
 node_modules
 .husky/_
+tmp/
 
 # Working/audit documents (not meant to be committed)
 docs/AUDIT_REPORT.md

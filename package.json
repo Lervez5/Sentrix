@@ -3,11 +3,28 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "prepare": "husky"
+    "prepare": "husky",
+    "dev": "node scripts/dev.mjs",
+    "dev:api": "cargo run -p Sentrix",
+    "dev:web": "pnpm --dir frontend dev",
+    "build": "pnpm --dir frontend build",
+    "lint": "pnpm --dir frontend lint",
+    "typecheck": "pnpm --dir frontend exec tsc --noEmit",
+    "test:rust": "cargo test --workspace",
+    "test:web": "pnpm --dir frontend exec tsc --noEmit"
+  },
+  "lint-staged": {
+    "*.{js,jsx,ts,tsx,json,md,env,example,toml,yml,yaml}": "secretlint",
+    "frontend/**/*.{ts,tsx}": "pnpm --dir frontend exec eslint",
+    "*.rs": "cargo fmt --check --"
   },
   "devDependencies": {
     "@commitlint/cli": "^19.6.1",
     "@commitlint/config-conventional": "^19.6.0",
-    "husky": "^9.1.7"
+    "@secretlint/secretlint-rule-preset-recommend": "^9.0.0",
+    "concurrently": "10.0.5",
+    "husky": "^9.1.7",
+    "lint-staged": "^15.2.10",
+    "secretlint": "^9.0.0"
   }
 }
